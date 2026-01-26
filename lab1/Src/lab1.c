@@ -1,5 +1,7 @@
 #include "main.h"
 #include "stm32f0xx_hal.h"
+
+
 void SystemClock_Config(void);
 
 /**
@@ -21,11 +23,11 @@ int main(void)
 
     // Set up a configuration struct to pass to the initialization function
     GPIO_InitTypeDef initStr = {GPIO_PIN_8 | GPIO_PIN_9,
-    GPIO_MODE_OUTPUT_PP,
-    GPIO_SPEED_FREQ_LOW,
-    GPIO_NOPULL};
+                                  GPIO_MODE_OUTPUT_PP,
+                                  GPIO_SPEED_FREQ_LOW,
+                                  GPIO_NOPULL};
 
-    HAL_GPIO_Init(GPIOC, &iniStr);
+    HAL_GPIO_Init(GPIOC, &initStr);
 
     /* Set PC8 high initially */
     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
