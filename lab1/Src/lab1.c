@@ -25,8 +25,8 @@ int main(void)
     SystemClock_Config();
 
     /* Enable GPIOC clock */
-   // __HAL_RCC_GPIOC_CLK_ENABLE();
-   /* Enable my own register clock */
+    // __HAL_RCC_GPIOC_CLK_ENABLE();
+   /* Enable my own Enable GPIOC clockclock */
    My_RCC_GPIOC_CLK_Enable();
 
     // Set up a configuration struct to pass to the initialization function
@@ -38,7 +38,7 @@ int main(void)
     My_HAL_GPIO_Init(GPIOC, &initStr);
 
     // MODER (01 = output) Pin8 & pin9
-    assert((GPIOC->MODER & (0x3 << (8 * 2))) == (0x1 << (8 * 2)));
+   assert((GPIOC->MODER & (0x3 << (8 * 2))) == (0x1 << (8 * 2)));
    assert((GPIOC->MODER & (0x3 << (9 * 2))) == (0x1 << (9 * 2)));
 
     // OTYPER (0 = push-pull)
@@ -55,7 +55,7 @@ int main(void)
 
     while (1)
     {
-      HAL_Delay(200); /* Delay 200ms */
+      HAL_Delay(500); /* Delay 500ms = .5 second */
       My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8 | GPIO_PIN_9); /* Toggle PC8 & PC9 */
 
       // PC8  ODR should be high: || PC9 ODR should be high --> for writing
@@ -66,11 +66,8 @@ int main(void)
 
 void My_RCC_GPIOC_CLK_Enable(void)
 {
-    // Example: manually enable GPIOC clock
-    // RCC->AHBENR |= RCC_APB1ENR_TIM2EN;
+    //manually enable GPIOC clock --> line 7869 
     RCC->AHBENR |= RCC_AHBENR_GPIOCEN;  // bit 19 enables GPIOC
-    // Option 2: use a bitmask directly (same effect)
-    // RCC->AHBENR |= (1 << 19);  // GPIOCEN is bit 19
 }
 
 
