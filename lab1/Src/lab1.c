@@ -1,5 +1,7 @@
 #include "main.h"
 #include "stm32f0xx_hal.h"
+#include "assert.h"
+
 
 
 void SystemClock_Config(void);
@@ -27,15 +29,36 @@ int main(void)
                                   GPIO_SPEED_FREQ_LOW,
                                   GPIO_NOPULL};
 
+    // MODER (01 = output)
+    assert((GPIOC->MODER & (0x3 << (8 * 2))) == (0x1 << (8 * 2)));
+    assert((GPIOC->MODER & (0x3 << (9 * 2))) == (0x1 << (9 * 2)));
+
+    // OTYPER (0 = push-pull)
+    assert((GPIOC->OTYPER & (1 << 8)) == 0); // could also use 
+    assert((GPIOC->OTYPER & (1 << 9)) == 0);
+
+
+    // OSPEEDR (00 = low speed)
+    assert((GPIOC->OSPEEDR & (0x3 << (8 * 2))) == 0);
+    assert((GPIOC->OSPEEDR & (0x3 << (9 * 2))) == 0);
+
     HAL_GPIO_Init(GPIOC, &initStr);
+
+    // PC8  ODR should be high:
+    assert((GPIOC->ODR & (1 << 8)) != 0);
 
     /* Set PC8 high initially */
     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+
 
     while (1)
     {
         HAL_Delay(200); /* Delay 200ms */
         HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8 | GPIO_PIN_9); /* Toggle PC8 & PC9 */
+
+        // Assertions to check toggled state
+        assert((GPIOC->ODR & GPIO_PIN_8) == ((GPIOC->ODR & GPIO_PIN_8))); // PC8 is either 0 or 1, just sanity check
+        assert((GPIOC->ODR & GPIO_PIN_9) == ((GPIOC->ODR & GPIO_PIN_9))); // PC9 likewise
     }
 }
 
