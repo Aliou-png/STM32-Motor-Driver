@@ -29,37 +29,66 @@ int main(void)
    /* Enable my own Enable GPIOC clockclock */
    My_RCC_GPIOC_CLK_Enable();
 
-    // Set up a configuration struct to pass to the initialization function
+    /* Set up a configuration struct to pass to the initialization function
+    
     GPIO_InitTypeDef initStr = {GPIO_PIN_8 | GPIO_PIN_9,
                                   GPIO_MODE_OUTPUT_PP,
                                   GPIO_SPEED_FREQ_LOW,
                                   GPIO_NOPULL};
+    */
+
+    /* Pin6 = Red LED, Pin 7 = Blue LED*/
+    GPIO_InitTypeDef initStr = {GPIO_PIN_6 | GPIO_PIN_7,
+                                  GPIO_MODE_OUTPUT_PP,
+                                  GPIO_SPEED_FREQ_LOW,
+                                  GPIO_NOPULL};
+
 
     My_HAL_GPIO_Init(GPIOC, &initStr);
 
     // MODER (01 = output) Pin8 & pin9
-   assert((GPIOC->MODER & (0x3 << (8 * 2))) == (0x1 << (8 * 2)));
-   assert((GPIOC->MODER & (0x3 << (9 * 2))) == (0x1 << (9 * 2)));
+   //assert((GPIOC->MODER & (0x3 << (16))) == (0x1 << (16)));
+   //assert((GPIOC->MODER & (0x3 << (18))) == (0x1 << (18)));
+   /* ---------------------------------------------------------------------------------*/
+   //MODER (01 = output) Pin6 & pin7
+   assert((GPIOC->MODER & (0x3 << (12))) == (0x1 << (12)));
+   assert((GPIOC->MODER & (0x3 << (14))) == (0x1 << (14)));
 
-    // OTYPER (0 = push-pull)
-    assert((GPIOC->OTYPER & (1 << 8)) == 0); // could also use 
-    assert((GPIOC->OTYPER & (1 << 9)) == 0);
+    // OTYPER (0 = push-pull) pin 8 & 9
+    //assert((GPIOC->OTYPER & (1 << 8)) == 0);
+    //assert((GPIOC->OTYPER & (1 << 9)) == 0);
+    /* ---------------------------------------------------------------------------------*/
+    // OTYPER (0 = push-pull) pin 6 & 7
+    assert((GPIOC->OTYPER & (1 << 6)) == 0);
+    assert((GPIOC->OTYPER & (1 << 7)) == 0);
 
 
     // OSPEEDR (00 = low speed)
-   assert((GPIOC->OSPEEDR & (0x3 << (8 * 2))) == 0);
-   assert((GPIOC->OSPEEDR & (0x3 << (9 * 2))) == 0);
+   //assert((GPIOC->OSPEEDR & (0x3 << (16))) == 0);
+   //assert((GPIOC->OSPEEDR & (0x3 << (18))) == 0);
+   /* ---------------------------------------------------------------------------------*/
+   // OSPEEDR (00 = low speed) pin 6 & 7
+   assert((GPIOC->OSPEEDR & (0x3 << (12))) == 0);
+   assert((GPIOC->OSPEEDR & (0x3 << (14))) == 0);
 
     /* Set PC8 high initially */
-   My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+   // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+
+    /* Set PC6 (RED) high initially */
+   My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
 
     while (1)
     {
       HAL_Delay(500); /* Delay 500ms = .5 second */
-      My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8 | GPIO_PIN_9); /* Toggle PC8 & PC9 */
+      //My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8 | GPIO_PIN_9); /* Toggle PC8 & PC9 */
+
+      My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6 | GPIO_PIN_7); /* Toggle PC6 & PC7 */
 
       // PC8  ODR should be high: || PC9 ODR should be high --> for writing
-      assert((GPIOC->ODR & GPIO_PIN_8) == 0 || (GPIOC->ODR & GPIO_PIN_8) != 0);
+      //assert((GPIOC->ODR & GPIO_PIN_8) == 0 || (GPIOC->ODR & GPIO_PIN_8) != 0);
+
+      // PC6  ODR should be high: || PC7 ODR should be high --> for writing
+     // assert((GPIOC->ODR & GPIO_PIN_6) == 0 || (GPIOC->ODR & GPIO_PIN_7) != 0);
 
     }
 }

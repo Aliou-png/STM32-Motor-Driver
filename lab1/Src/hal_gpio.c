@@ -8,10 +8,16 @@ void My_HAL_GPIO_Init(GPIO_TypeDef  *GPIOx, GPIO_InitTypeDef *GPIO_Init)
     // MODER[17:16] = pin 8,      MODER[18:19] = pin 9
     GPIOx->MODER = 0; /* Safe to clear all pins */
 
-    // Set MODER to General Purpose Output (01) = 2 (decimal)
-    GPIOx->MODER |= (0x1 << (16)); /* Set MODER[17:16] = pin 8 --> (shift 0x1 (2) by 16) */
-    GPIOx->MODER |= (0x1 << (18)); /* Set MODER[19:18] = pin 9 --> (shift 0x1 (2) by 18) */
+    /* PIN 8 & 9*/
+    // Set MODER to General Purpose Output (01) = 2 (decimal) 
+    //GPIOx->MODER |= (0x1 << (16)); /* Set MODER[17:16] = pin 8 --> (shift 0x1 (2) by 16) */
+   // GPIOx->MODER |= (0x1 << (18)); /* Set MODER[19:18] = pin 9 --> (shift 0x1 (2) by 18) */
 
+
+    /* PIN 6 & 7*/
+    // Set MODER to General Purpose Output (01) = 2 (decimal) 
+    GPIOx->MODER |= (0x1 << (12)); /* Set MODER[17:16] = pin 6 --> (shift 0x1 (2) by 16) */
+    GPIOx->MODER |= (0x1 << (14)); /* Set MODER[19:18] = pin 7--> (shift 0x1 (2) by 18) */
 
     // Clear OTYPER bits for pins 8 and 9 (push-pull = 0)
     GPIOx->OTYPER = 0; // safe to clear all
