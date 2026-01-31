@@ -18,114 +18,123 @@ void My_RCC_GPIOC_CLK_Enable(void);
 
 int main(void)
 {
-    /* Reset of all peripherals, initializes Flash and Systick */
-    HAL_Init();
+  /* Reset of all peripherals, initializes Flash and Systick */
+  HAL_Init();
 
-    /* Configure the system clock */
-    SystemClock_Config();
+  /* Configure the system clock */
+  SystemClock_Config();
 
-    /* Enable GPIOC clock */
-    // __HAL_RCC_GPIOC_CLK_ENABLE();
-   /* Enable my own Enable GPIOC clockclock */
-   My_RCC_GPIOC_CLK_Enable();
+  /* Enable GPIOC clock */
+  // __HAL_RCC_GPIOC_CLK_ENABLE();
+  My_RCC_GPIOC_CLK_Enable();
 
-    /* Set up a configuration struct to pass to the initialization function
-    
-    GPIO_InitTypeDef initStr = {GPIO_PIN_8 | GPIO_PIN_9,
-                                  GPIO_MODE_OUTPUT_PP,
-                                  GPIO_SPEED_FREQ_LOW,
-                                  GPIO_NOPULL};
-    */
+  /* Set up a configuration struct to pass to the initialization function
 
   /* Set UP LEDs*/
   GPIO_InitTypeDef ledInit = {
-      .Pin = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9,
-      .Mode = GPIO_MODE_OUTPUT_PP,
-      .Speed = GPIO_SPEED_FREQ_LOW,
-      .Pull = GPIO_NOPULL
+       .Pin = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9,
+       .Mode = GPIO_MODE_OUTPUT_PP,
+       .Speed = GPIO_SPEED_FREQ_LOW,
+       .Pull = GPIO_NOPULL
   };
   My_HAL_GPIO_Init(GPIOC, &ledInit);
 
   /*Set up BUttons*/
   GPIO_InitTypeDef buttonInit = {
-      .Pin = GPIO_PIN_0,
-      .Mode = GPIO_MODE_INPUT,
-      .Speed = GPIO_SPEED_FREQ_LOW,
-      .Pull = GPIO_PULLDOWN
+    .Pin = GPIO_PIN_0,
+    .Mode = GPIO_MODE_INPUT,
+    .Pull = GPIO_PULLUP,          
+    .Speed = GPIO_SPEED_FREQ_LOW
   };
   My_HAL_GPIO_Init(GPIOA, &buttonInit);
 
+  // MODER (01 = output) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
+  assert((GPIOC->MODER & (0x3 << (16))) == (0x1 << (16)));
+  assert((GPIOC->MODER & (0x3 << (18))) == (0x1 << (18)));
+  assert((GPIOC->MODER & (0x3 << (12))) == (0x1 << (12)));
+  assert((GPIOC->MODER & (0x3 << (14))) == (0x1 << (14)));
+  // Button
+  assert((GPIOA->MODER & (0x3 << (0))) == (0x0 << (0)));
 
-/*
-    // MODER (01 = output) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
-   assert((GPIOC->MODER & (0x3 << (16))) == (0x1 << (16)));
-   assert((GPIOC->MODER & (0x3 << (18))) == (0x1 << (18)));
-   assert((GPIOC->MODER & (0x3 << (12))) == (0x1 << (12)));
-   assert((GPIOC->MODER & (0x3 << (14))) == (0x1 << (14)));
-   // Button
-   assert((GPIOA->MODER & (0x3 << (0))) == (0x0 << (0)));
+  // OTYPER (0 = push-pull) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
+  assert((GPIOC->OTYPER & (1 << 8)) == 0);
+  assert((GPIOC->OTYPER & (1 << 9)) == 0);
+  assert((GPIOC->OTYPER & (1 << 6)) == 0);
+  assert((GPIOC->OTYPER & (1 << 7)) == 0);
+  // Button
+  assert((GPIOA->OTYPER & (1 << 0)) == 0);
 
-    // OTYPER (0 = push-pull) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
-    assert((GPIOC->OTYPER & (1 << 8)) == 0);
-    assert((GPIOC->OTYPER & (1 << 9)) == 0);
-    assert((GPIOC->OTYPER & (1 << 6)) == 0);
-    assert((GPIOC->OTYPER & (1 << 7)) == 0);
-    // Button
-    assert((GPIOA->OTYPER & (1 << 0)) == 0);
+  // OSPEEDR (00 = low speed) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
+  assert((GPIOC->OSPEEDR & (0x3 << (16))) == 0);
+  assert((GPIOC->OSPEEDR & (0x3 << (18))) == 0);
+  assert((GPIOC->OSPEEDR & (0x3 << (12))) == 0);
+  assert((GPIOC->OSPEEDR & (0x3 << (14))) == 0);
+  // Button
+  assert((GPIOA->OSPEEDR & (0x3 << (0))) == 0); // input mode 00
 
-    // OSPEEDR (00 = low speed) Pin8 & pin9 & Pin6 & pin7 & Buttons (B1) PA 0
-   assert((GPIOC->OSPEEDR & (0x3 << (16))) == 0);
-   assert((GPIOC->OSPEEDR & (0x3 << (18))) == 0);
-   assert((GPIOC->OSPEEDR & (0x3 << (12))) == 0);
-   assert((GPIOC->OSPEEDR & (0x3 << (14))) == 0);
-   // Button
-   assert((GPIOA->OSPEEDR & (0x3 << (0))) == 0); // input mode 00
-*/
-  /* Set PC6 (RED) high initially  (start with blue)*/ 
-  // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
 
 // Set initial LED states
-My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);   // Red
-//My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET); // Blue
-//My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET); // Orange
-//My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);   // Green
+// My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);   // Red
+
 
 uint32_t debouncer = 0;
+uint8_t state = 0;  // Current state (0-3)
 
-while(1)
-{
-    GPIO_PinState input_signal = My_HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0);
+while(1) {
+   
 
-    debouncer <<= 1;
-    if (input_signal == GPIO_PIN_SET)
-        debouncer |= 0x01;
-
-    // Rising edge: button pressed
-    if ((debouncer & 0x7FFFFFFF) == 0x7FFFFFFF)
-    {
-        //My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6 | GPIO_PIN_7); // flip red & blue
+  debouncer = (debouncer << 1); // Always shift every loop iteration
+    
+  if (My_HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0)) { // If HIGH (not pressed)
+     debouncer |= 0x01; // Set lowest bit
+  }
+    
+  // Button is steady IS pressed (all 1's)
+  if (debouncer == 0xFFFFFFFF) {
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);    // Red OFF
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Orange OFF
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);  // Blue OFF
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);  // GREEN ON
+  }
+    
+  // Button is NOT Pressed (all 0's)
+  if (debouncer == 0x00000000) {
+      switch(state) {
+        case 0: // RED
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);    // Red ON
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Orange OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);  // Blue OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);  // GREEN OFF
+          break;
+        case 1: // BLUE
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);    // Red OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Orange OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);  // Blue ON
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);  // GREEN OFF
+          break;
+        case 2: // GREEN
+         My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);    // Red OFF
+         My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Orange OFF
+         My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);  // Blue OFF
+         My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);  // GREEN ON
+         break;
+        case 3: // ORANGE
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);    // Red OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);  // Orange ON
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);  // Blue OFF
+          My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);  // GREEN OFF
+          break;        
     }
-
-    // Keep green on if button not pressed
-    if ((debouncer & 0x7FFFFFFF) == 0x00000000)
-    {
-        //My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);
-        // My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6 | GPIO_PIN_7);
+  }
+    // (pressing button)
+   if (debouncer == 0x7FFFFFFF) {
+      state++;
+        if (state > 3) {
+          state = 0;  // Wrap around to state 0
+        }
     }
-
-    // Keep orange on if button held
-    if ((debouncer & 0x7FFFFFFF) == 0x7FFFFFFF)
-    {
-       // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
-        //My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6 | GPIO_PIN_7);
-    }
-
-     //My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6 | GPIO_PIN_7);
-
-    HAL_Delay(20);
-}
-
-
+  
+  }
 }
 
 void My_RCC_GPIOC_CLK_Enable(void)

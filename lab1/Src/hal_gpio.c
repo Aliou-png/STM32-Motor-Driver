@@ -63,11 +63,11 @@ void My_HAL_GPIO_DeInit(GPIO_TypeDef  *GPIOx, uint32_t GPIO_Pin)
  */
 GPIO_PinState My_HAL_GPIO_ReadPin(GPIO_TypeDef* GPIOx, uint16_t GPIO_Pin)
 {
-    // Check it the IDR bit is (high) = input is high (set), (low) = input is low (reset)
-    if(GPIOx->IDR & GPIO_Pin)
-        return GPIO_PIN_SET;   // pin is high --> send set
-    else
-        return GPIO_PIN_RESET; // pin is low --> send reset
+    if (GPIOx->IDR & GPIO_Pin) {
+        return GPIO_PIN_SET;    // If bit is set, return SET
+    } else {
+        return GPIO_PIN_RESET;  // If bit is clear, return RESET
+    }
 }
 
 
