@@ -15,7 +15,6 @@ void My_RCC_GPIOC_CLK_Enable(void);
   * @retval int
   */
 
-
 int main(void)
 {
   /* Reset of all peripherals, initializes Flash and Systick */
@@ -72,10 +71,8 @@ int main(void)
   // Button
   assert((GPIOA->OSPEEDR & (0x3 << (0))) == 0); // input mode 00
 
-
 // Set initial LED states
 // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);   // Red
-
 
 uint32_t debouncer = 0;
 uint8_t state = 0;  // Current state (0-3)
@@ -133,7 +130,6 @@ while(1) {
           state = 0;  // Wrap around to state 0
         }
     }
-  
   }
 }
 
@@ -141,7 +137,6 @@ void My_RCC_GPIOC_CLK_Enable(void)
 {
     //manually enable GPIOC clock --> line 7869 
     RCC->AHBENR |= RCC_AHBENR_GPIOCEN;  // bit 19 enables GPIOC
-    
     // Enable clock for push button on GPIOA --> B1 connected to A
     RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
 }
