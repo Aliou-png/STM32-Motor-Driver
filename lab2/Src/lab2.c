@@ -1,8 +1,14 @@
 #include "main.h"
 #include "stm32f0xx_hal.h"
 
+// from lab 1:
+#include "assert.h"
+#include "../../lab1/Inc/hal_gpio.h"
+
 void SystemClock_Config(void);
 
+// my own clock set up:
+void My_RCC_GPIOC_CLK_Enable(void);
 /**
   * @brief  The application entry point.
   * @retval int
@@ -13,12 +19,41 @@ int main(void)
   HAL_Init();
   /* Configure the system clock */
   SystemClock_Config();
+  /* Enable GPIOC clock */
+  My_RCC_GPIOC_CLK_Enable();
+
+
+  /* Set UP LEDs*/
+  GPIO_InitTypeDef ledInit = {
+       .Pin = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9,
+       .Mode = GPIO_MODE_OUTPUT_PP,
+       .Speed = GPIO_SPEED_FREQ_LOW,
+       .Pull = GPIO_NOPULL
+  };
+  My_HAL_GPIO_Init(GPIOC, &ledInit);
+
+// Set initial LED states
+My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);   // Red
+My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);   // Red
 
   while (1)
   {
  
+    HAL_Delay(600);
+    My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6);
+
   }
-  return -1;
+  // return -1;
+}
+
+
+
+void My_RCC_GPIOC_CLK_Enable(void)
+{
+    //manually enable GPIOC clock --> line 7869 
+    RCC->AHBENR |= RCC_AHBENR_GPIOCEN;  // bit 19 enables GPIOC
+    // Enable clock for push button on GPIOA --> B1 connected to A
+    // RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
 }
 
 /**
@@ -83,3 +118,8 @@ void assert_failed(uint8_t *file, uint32_t line)
      ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
 }
 #endif /* USE_FULL_ASSERT */
+
+
+/******************************************************************************/
+/*           GPIO SET HELPER FUNCTION (Copied from lab1)                      */
+/******************************************************************************/
