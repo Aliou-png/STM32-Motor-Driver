@@ -83,3 +83,15 @@ void SysTick_Handler(void)
 /* please refer to the startup file (startup_stm32f0xx.s).                    */
 /******************************************************************************/
 
+
+void EXTI0_1_IRQHandler()
+{
+
+  // Toggle green and orange LEDs
+  My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8);
+  My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
+  
+  // Clear the pending flag for EXTI line 0
+  EXTI->PR |= EXTI_PR_PR0;
+
+}
