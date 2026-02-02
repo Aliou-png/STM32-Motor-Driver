@@ -23,7 +23,7 @@ int main(void)
   My_RCC_GPIOC_CLK_Enable();
 
 
-  /* Set UP LEDs*/
+  /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
   GPIO_InitTypeDef ledInit = {
        .Pin = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9,
        .Mode = GPIO_MODE_OUTPUT_PP,
