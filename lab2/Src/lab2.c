@@ -86,12 +86,15 @@ void exit_config(void)
   // EXTI0_1_IRQn                = 5,      /*!< EXTI Line 0 and 1 Interrupt    
   NVIC_EnableIRQ(EXTI0_1_IRQn); // ---> enable interupt type
 
-  NVIC_SetPriority(EXTI0_1_IRQn, 1); // set prioty high (1)
+  //NVIC_SetPriority(EXTI0_1_IRQn, 1); // set prioty high (1)
+
+  // Change EXTI to lowest priority so the SysTick can inturupt (lower prioty than SysTick_IRQn)
+  NVIC_SetPriority(EXTI0_1_IRQn, 3);  
 
 
   // Change SysTick priority to 2 (medium priority)
  // to starve:
- NVIC_SetPriority(SysTick_IRQn, 2);
+ NVIC_SetPriority(SysTick_IRQn, 3);
 
 
 }
