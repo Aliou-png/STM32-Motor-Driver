@@ -90,7 +90,7 @@ void exit_config(void)
 
 
   // Change SysTick priority to 2 (medium priority)
- // This will allow the EXTI interrupt (priority 1) to starve it
+ // to starve:
  NVIC_SetPriority(SysTick_IRQn, 2);
 
 
