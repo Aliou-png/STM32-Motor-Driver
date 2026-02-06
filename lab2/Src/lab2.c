@@ -76,7 +76,7 @@ void exit_config(void)
 
 
   // NOTE: EXTI is defined on line 720 --> stm32f072
-  // EXTI_IMR_MR0 == interupt mask (enable) for line 0;
+  // EXTI_IMR_MR0 == interrupt mask (enable) for line 0;
   EXTI->IMR |= EXTI_IMR_MR0;
   // EXTI_RTSR_TR0   == rising edge triggered for line 0
   EXTI->RTSR |= EXTI_RTSR_TR0;
@@ -88,13 +88,12 @@ void exit_config(void)
 
   //NVIC_SetPriority(EXTI0_1_IRQn, 1); // set prioty high (1)
 
-  // Change EXTI to lowest priority so the SysTick can inturupt (lower prioty than SysTick_IRQn)
+  // Change EXTI to lowest priority so the SysTick can interrupt (lower priority than SysTick_IRQn)
   NVIC_SetPriority(EXTI0_1_IRQn, 3);  
 
 
   // Change SysTick priority to 2 (medium priority)
- // to starve:
- NVIC_SetPriority(SysTick_IRQn, 3);
+ NVIC_SetPriority(SysTick_IRQn, 2);
 
 
 }
