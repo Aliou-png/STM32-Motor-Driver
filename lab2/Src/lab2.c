@@ -85,7 +85,15 @@ void exit_config(void)
   // Section 2.4 - NVIC configuration
   // EXTI0_1_IRQn                = 5,      /*!< EXTI Line 0 and 1 Interrupt    
   NVIC_EnableIRQ(EXTI0_1_IRQn); // ---> enable interupt type
+
   NVIC_SetPriority(EXTI0_1_IRQn, 1); // set prioty high (1)
+
+
+  // Change SysTick priority to 2 (medium priority)
+ // This will allow the EXTI interrupt (priority 1) to starve it
+ NVIC_SetPriority(SysTick_IRQn, 2);
+
+
 }
 
 void My_RCC_CLK_Enable(void)
