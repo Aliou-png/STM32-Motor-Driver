@@ -87,10 +87,19 @@ void SysTick_Handler(void)
 void EXTI0_1_IRQHandler()
 {
 
-  // Toggle green and orange LEDs
+  // Toggle green and orange LEDs Before Delay
   My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8);
   My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
   
+  // Delay loop
+  for(volatile uint32_t i = 0; i < 1500000; i++) {
+    // Do nothing, just count
+ }
+
+  // Toggle green and orange LEDs After Delay
+  My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8);
+ My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
+
   // Clear the pending flag for EXTI line 0
   EXTI->PR |= EXTI_PR_PR0;
 
