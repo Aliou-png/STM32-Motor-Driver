@@ -2,6 +2,9 @@
 #include "stm32f0xx_hal.h"
 #include "stm32f0xx_it.h"
 
+// from lab1
+#include "../../lab1/Inc/hal_gpio.h"
+
 /******************************************************************************/
 /*           Cortex-M0 Processor Interruption and Exception Handlers          */
 /******************************************************************************/
@@ -54,3 +57,13 @@ void SysTick_Handler(void)
 /* please refer to the startup file (startup_stm32f0xx.s).                    */
 /******************************************************************************/
 
+void TIM2_IRQHandler()
+{
+
+// Toggle green and Orange
+My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
+My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8);
+
+  /* CLEAR EVENT FLAG: */
+  TIM2->SR = 0;
+}
