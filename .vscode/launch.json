@@ -15,13 +15,15 @@
             "runEntry": "main",
             "imagesAndSymbols": [
                 {
-                    "imageFileName": "${command:cmake.launchTargetPath}"
+                   // "imageFileName": "${command:cmake.launchTargetPath}"
+                   "imageFileName": "${workspaceRoot}/build/lab3.elf"
                 }
             ]
         },
         {
             "cwd": "${workspaceRoot}",
-            "executable": "${command:cmake.launchTargetPath}",
+             "executable": "${command:cmake.launchTargetPath}",
+            //"executable": "${workspaceFolder}/build/lab3/lab3.elf",
             "name": "RTT graphing",
             "request": "launch",
             "type": "cortex-debug",
