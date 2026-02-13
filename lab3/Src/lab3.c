@@ -52,9 +52,24 @@ int main(void)
 
   My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Green OFF
 
+
+  int i = 10;
   while (1)
   {
-    // nothing will happen if code is incorrect.
+
+    TIM3->CCR1 = i;   // inverted (red)
+    TIM3->CCR2 = i; // not inverted (blue)
+
+    // will start: --> red low: blue: high
+
+    i +=2;
+
+    if(i == 120)
+    {
+      i = 10;
+    }
+
+    HAL_Delay(60);
   }
 }
 
@@ -193,6 +208,9 @@ TIM3->CCMR1 |= (0b110 << TIM_CCMR1_OC2M_Pos);  // set to PWM Mode 1
 /* Red: Bright, Blue: Dim*/
 TIM3->CCR1 = 12;   // (red) 90% brightness for red (PWM Mode 2)
 TIM3->CCR2 = 12;  // (blue) 10% brightness for blue (PWM Mode 1, inverted)
+
+
+
 
 /* Medium brightness (both) */
 //TIM3->CCR1 = 62;   // (red) 50% 
