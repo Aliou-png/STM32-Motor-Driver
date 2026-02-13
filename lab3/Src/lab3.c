@@ -53,7 +53,7 @@ int main(void)
   My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);  // Green OFF
 
 
-  int i = 10;
+  int i = 5;
   while (1)
   {
 
@@ -64,9 +64,9 @@ int main(void)
 
     i +=2;
 
-    if(i == 120)
+    if(i > 124)
     {
-      i = 10;
+      i = 5;
     }
 
     HAL_Delay(60);
