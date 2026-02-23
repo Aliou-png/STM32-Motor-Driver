@@ -1,6 +1,15 @@
 #include "main.h"
 #include "stm32f0xx_hal.h"
 
+// from lab 1:
+#include "assert.h"
+#include "../../lab1/Inc/hal_gpio.h"
+
+
+// my own clock set up:
+void My_RCC_CLK_Enable(void);
+
+
 void SystemClock_Config(void);
 
 /**
@@ -19,6 +28,24 @@ int main(void)
  
   }
   return -1;
+}
+
+
+/**
+ * My Own Clock set up helper method
+ */
+void My_RCC_CLK_Enable(void)
+{
+  //manually enable GPIOC clock --> line 7869 
+  RCC->AHBENR |= RCC_AHBENR_GPIOCEN;  // bit 19 enables GPIOC
+  // Enable clock for push button on GPIOA --> B1 connected to A
+  RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+
+  /* (TIM2) RCC clock enable RCC_APB1ENR_TIM2EN*/
+  RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
+
+  /*1) Enable the timer 3 peripheral (TIM3) in the RCC. */
+  // RCC->APB1ENR |= RCC_APB1ENR_TIM3EN; // clock enablle for TIM3
 }
 
 /**

@@ -88,7 +88,6 @@ void My_RCC_CLK_Enable(void)
 
   /*1) Enable the timer 3 peripheral (TIM3) in the RCC. */
   RCC->APB1ENR |= RCC_APB1ENR_TIM3EN; // clock enablle for TIM3
- 
 }
 
 // section 3.1 making led toggles from clock
