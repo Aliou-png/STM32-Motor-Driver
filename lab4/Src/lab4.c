@@ -32,22 +32,20 @@ My_RCC_CLK_Enable();
 /* Configure PC10 (TX) and PC11 (RX) as Alternate Function mode (AF1 for USART3) */
 
 GPIO_InitTypeDef pinInit = {
-  .Pin = GPIO_PIN_10 | GPIO_PIN_11,
-  .Mode = GPIO_MODE_AF_PP,          // Changed to Alternate Function Push-Pull
+  .Pin = GPIO_PIN_4 | GPIO_PIN_5,  // changed to PC4 and PC5
+  .Mode = GPIO_MODE_AF_PP,
   .Speed = GPIO_SPEED_FREQ_LOW,
   .Pull = GPIO_NOPULL,
-  };
+};
 
-  My_HAL_GPIO_Init(GPIOC, &pinInit);
-  /* Set up USART */
+My_HAL_GPIO_Init(GPIOC, &pinInit);
 
-  /* AF Fucntion both use AF1 */
-  // PC10 and PC11 are pins 10 and 11, so use AFR[1] (pin - 8)
-  GPIOC->AFR[1] &= ~((0xF << ((10-8)*4)) | (0xF << ((11-8)*4))); // clear
-  GPIOC->AFR[1] |= (1 << ((10-8)*4));  // AF1 for PC10 (TX)
-  GPIOC->AFR[1] |= (1 << ((11-8)*4));  // AF1 for PC11 (RX)
+// PC4 and PC5 are pins 4 and 5, so use AFR[0]
+GPIOC->AFR[0] &= ~((0xF << (4*4)) | (0xF << (5*4))); // clear
+GPIOC->AFR[0] |= (1 << (4*4));  // AF1 for PC4 (TX)
+GPIOC->AFR[0] |= (1 << (5*4));  // AF1 for PC5 (RX)
 
-  USART3_Init();
+USART3_Init();
 
 
   // TEstting
@@ -71,20 +69,24 @@ GPIO_InitTypeDef pinInit = {
     if (USART3->CR1 & USART_CR1_UE)
     {
         // USART is enabled - toggle an LED 
-        My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
-        HAL_Delay(500);
+       // My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
+        
     }
     // Wait until TXE (Transmit Register Empty) flag is set == 1?
   if ((USART3->ISR & USART_ISR_TXE))
   {
     /* write your data */
     // testing sending 'A';
+    
     USART3->TDR = 'A';
+    My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
 
   } else // do nothing for now
   {
 
   }
+
+   HAL_Delay(500);
 
   }
   return -1;
@@ -99,6 +101,8 @@ GPIO_InitTypeDef pinInit = {
 void USART3_Init(void)
 {
   
+  // Clear CR1 first
+  USART3->CR1 = 0;
   /* USART3_BRR: USART3->BRR
    *  Baud = 115200, Clock = univeraly clock, 16x Oversampling (default)
    *  BRR = universal clock / 115200;
@@ -109,8 +113,8 @@ void USART3_Init(void)
   
 //USART3->BRR = 69;
 uint32_t clk = HAL_RCC_GetPCLK1Freq();
-// uint32_t brr = clk / 115200;
-uint32_t brr = clk / 9600;
+uint32_t brr = clk / 115200;
+//uint32_t brr = clk / 9600;
 USART3->BRR = brr;
   //USART3->BRR = HAL_RCC_GetPCLK1Freq() / 115200;
   
@@ -135,7 +139,7 @@ USART3->BRR = brr;
 
   USART3->CR1 |= USART_CR1_TE;       // Enable Transmitter
   USART3->CR1 |= USART_CR1_RE;       // Enable Receiver
-  USART3->CR1 |= USART_CR1_RXNEIE;   // Enable RXNE interrupt for interrupt-based reception
+  // USART3->CR1 |= USART_CR1_RXNEIE;   // Enable RXNE interrupt for interrupt-based reception
   USART3->CR1 |= USART_CR1_UE;       // Enable USART (do this last)
  
   /* USART_RDR: USART3->RDR (read-only)
