@@ -25,7 +25,8 @@ int main(void)
   /* Configure the system clock */
   SystemClock_Config();
 
-
+/* enbale clock */
+My_RCC_CLK_Enable();
 
 /* NOTE: MUST BE DONE BEFORE SETTING UP USRART */
 /* Configure PC10 (TX) and PC11 (RX) as Alternate Function mode (AF1 for USART3) */
@@ -35,16 +36,56 @@ GPIO_InitTypeDef pinInit = {
   .Mode = GPIO_MODE_AF_PP,          // Changed to Alternate Function Push-Pull
   .Speed = GPIO_SPEED_FREQ_LOW,
   .Pull = GPIO_NOPULL,
-  .Alternate = GPIO_AF1_USART3      // Tell it which AF to use
   };
 
   My_HAL_GPIO_Init(GPIOC, &pinInit);
   /* Set up USART */
+
+  /* AF Fucntion both use AF1 */
+  // PC10 and PC11 are pins 10 and 11, so use AFR[1] (pin - 8)
+  GPIOC->AFR[1] &= ~((0xF << ((10-8)*4)) | (0xF << ((11-8)*4))); // clear
+  GPIOC->AFR[1] |= (1 << ((10-8)*4));  // AF1 for PC10 (TX)
+  GPIOC->AFR[1] |= (1 << ((11-8)*4));  // AF1 for PC11 (RX)
+
   USART3_Init();
-  
+
+
+  // TEstting
+    /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
+  GPIO_InitTypeDef ledInit = {
+      .Pin = GPIO_PIN_7,
+      .Mode = GPIO_MODE_OUTPUT_PP,
+      .Speed = GPIO_SPEED_FREQ_LOW,
+     .Pull = GPIO_NOPULL
+  };
+
+  My_HAL_GPIO_Init(GPIOC, &ledInit);
+
+  // Set initial LED states
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);   // Orange
+
   while (1)
   {
  
+    // Check if USART3 is enabled
+    if (USART3->CR1 & USART_CR1_UE)
+    {
+        // USART is enabled - toggle an LED 
+        My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
+        HAL_Delay(500);
+    }
+    // Wait until TXE (Transmit Register Empty) flag is set == 1?
+  if ((USART3->ISR & USART_ISR_TXE))
+  {
+    /* write your data */
+    // testing sending 'A';
+    USART3->TDR = 'A';
+
+  } else // do nothing for now
+  {
+
+  }
+
   }
   return -1;
 }
@@ -59,14 +100,19 @@ void USART3_Init(void)
 {
   
   /* USART3_BRR: USART3->BRR
-   *  Baud = 115200, Clock = 8MHz, 16x Oversampling
-   *  BRR = 8000000 / 115200 = 69.44 --> 69
+   *  Baud = 115200, Clock = univeraly clock, 16x Oversampling (default)
+   *  BRR = universal clock / 115200;
    *
    *    Fraction of USARTDIV --> USART_BRR_DIV_FRACTION
    *    Mantissa of USARTDIV --> USART_BRR_DIV_MANTISSA
   */
   
-  USART3->BRR = 69;
+//USART3->BRR = 69;
+uint32_t clk = HAL_RCC_GetPCLK1Freq();
+// uint32_t brr = clk / 115200;
+uint32_t brr = clk / 9600;
+USART3->BRR = brr;
+  //USART3->BRR = HAL_RCC_GetPCLK1Freq() / 115200;
   
   /* USRAT3_CR1: USART3->CR1
 
@@ -112,6 +158,7 @@ void USART3_Init(void)
    *    - Transmit Data Register Empty --> USART_ISR_TXE   (1 = ready for new data)
   */
 
+  // USART3->CR3 |= USART_CR3_IRLP;  // enable internal loopback
 }
 
 /**
@@ -132,6 +179,7 @@ void My_RCC_CLK_Enable(void)
 
   /* Enable USART3 clock in RCC */
   RCC->APB1ENR |= RCC_APB1ENR_USART3EN;
+
 }
 
 /**
