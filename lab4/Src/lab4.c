@@ -9,6 +9,8 @@
 // my own clock set up:
 void My_RCC_CLK_Enable(void);
 
+/* USART3 Setup method */
+void USART3_Init(void);
 
 void SystemClock_Config(void);
 
@@ -23,6 +25,23 @@ int main(void)
   /* Configure the system clock */
   SystemClock_Config();
 
+
+
+/* NOTE: MUST BE DONE BEFORE SETTING UP USRART */
+/* Configure PC10 (TX) and PC11 (RX) as Alternate Function mode (AF1 for USART3) */
+
+GPIO_InitTypeDef pinInit = {
+  .Pin = GPIO_PIN_10 | GPIO_PIN_11,
+  .Mode = GPIO_MODE_AF_PP,          // Changed to Alternate Function Push-Pull
+  .Speed = GPIO_SPEED_FREQ_LOW,
+  .Pull = GPIO_NOPULL,
+  .Alternate = GPIO_AF1_USART3      // Tell it which AF to use
+  };
+
+  My_HAL_GPIO_Init(GPIOC, &pinInit);
+  /* Set up USART */
+  USART3_Init();
+  
   while (1)
   {
  
@@ -30,6 +49,70 @@ int main(void)
   return -1;
 }
 
+
+/**
+ * USART3 Setup helper function:
+ * Configures USART3 for 115200 baud, 8-bit data, no parity, 1 stop bit
+ * Uses PC10 (TX) and PC11 (RX)
+ */
+void USART3_Init(void)
+{
+  
+  /* USART3_BRR: USART3->BRR
+   *  Baud = 115200, Clock = 8MHz, 16x Oversampling
+   *  BRR = 8000000 / 115200 = 69.44 --> 69
+   *
+   *    Fraction of USARTDIV --> USART_BRR_DIV_FRACTION
+   *    Mantissa of USARTDIV --> USART_BRR_DIV_MANTISSA
+  */
+  
+  USART3->BRR = 69;
+  
+  /* USRAT3_CR1: USART3->CR1
+
+    - USART Enable --> USART_CR1_UE
+    - USART Enable in STOP Mode --> USART_CR1_UESM
+    
+    - Transmitter Enable --> USART_CR1_TE 
+    - Receiver Enable --> USART_CR1_RE
+
+    - Parity Control Enable --> USART_CR1_PCE 
+    - Parity Selection --> USART_CR1_PS
+
+    - Oversampling (8): --> USART_CR1_OVER8
+      - 0x00 = dafualt (16)
+    
+    - PE Interrupt Enable --> USART_CR1_PEIE
+    - TXE Interrupt Enable --> USART_CR1_TXEIE 
+    - RXNE Interrupt Enable  --> USART_CR1_RXNEIE 
+  */
+
+  USART3->CR1 |= USART_CR1_TE;       // Enable Transmitter
+  USART3->CR1 |= USART_CR1_RE;       // Enable Receiver
+  USART3->CR1 |= USART_CR1_RXNEIE;   // Enable RXNE interrupt for interrupt-based reception
+  USART3->CR1 |= USART_CR1_UE;       // Enable USART (do this last)
+ 
+  /* USART_RDR: USART3->RDR (read-only)
+   *  Read received data from here
+   *    - RDR[8:0] bits (Received Data value) --> USART_RDR_RDR
+  */
+
+  
+  /* USART_TDR: USART3->TDR (write-only)
+   *  Write data to transmit here
+   *    - TDR[8:0] bits (Transmit Data value) --> USART_TDR_TDR
+  */
+
+  
+  /* USART_ISR: USART3->ISR (read-only, for reference)
+   *  Check these flags when transmitting/receiving
+   *
+   *    - Read Data Register Not Empty --> USART_ISR_RXNE  (1 = data ready to read)
+   *    - Transmission Complete        --> USART_ISR_TC    (1 = transmission done)
+   *    - Transmit Data Register Empty --> USART_ISR_TXE   (1 = ready for new data)
+  */
+
+}
 
 /**
  * My Own Clock set up helper method
@@ -42,10 +125,13 @@ void My_RCC_CLK_Enable(void)
   RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
 
   /* (TIM2) RCC clock enable RCC_APB1ENR_TIM2EN*/
-  RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
+ // RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
 
-  /*1) Enable the timer 3 peripheral (TIM3) in the RCC. */
+  /* 1) Enable the timer 3 peripheral (TIM3) in the RCC. */
   // RCC->APB1ENR |= RCC_APB1ENR_TIM3EN; // clock enablle for TIM3
+
+  /* Enable USART3 clock in RCC */
+  RCC->APB1ENR |= RCC_APB1ENR_USART3EN;
 }
 
 /**
