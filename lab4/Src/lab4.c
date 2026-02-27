@@ -14,7 +14,9 @@ void USART3_Init(void);
 
 /* phrase sender method */
 void sendPhrase(char arr[], int length);
+
 /* Decode Phrase */
+void decode_message(char command);
 
 void SystemClock_Config(void);
 
@@ -55,7 +57,7 @@ USART3_Init();
   // TEstting
     /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
   GPIO_InitTypeDef ledInit = {
-      .Pin = GPIO_PIN_7| GPIO_PIN_9,
+      .Pin = GPIO_PIN_7| GPIO_PIN_9 | GPIO_PIN_8 | GPIO_PIN_6,
       .Mode = GPIO_MODE_OUTPUT_PP,
       .Speed = GPIO_SPEED_FREQ_LOW,
      .Pull = GPIO_NOPULL
@@ -64,47 +66,73 @@ USART3_Init();
   My_HAL_GPIO_Init(GPIOC, &ledInit);
 
   // Set initial LED states
-  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);   // blue
-  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // Orange
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);   // red
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   // blue
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);   // organge
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // green
 
 
   // Generate a phrase to send.
-  char phrase[] = {'H', 'e', 'l', 'l', 'o'};
-  int length = sizeof(phrase) / sizeof(phrase[0]);
-int expectedLength = 0;
-int idx = 0;
-char buffer[10];
+ // char phrase[] = {'H', 'e', 'l', 'l', 'o'};
+ // int length = sizeof(phrase) / sizeof(phrase[0]);
+// int expectedLength = 0;
+// int idx = 0;
+// char buffer[10];
 
 while (1) {
 
   // block until data is recieved
   while (!(USART3->ISR & USART_ISR_RXNE));
-
-    char receivedData = USART3->RDR; // read the data --> note wont be cleared until read
+  
+  char receivedData = USART3->RDR; // read the data --> note wont be cleared until read
     
-    if (expectedLength == 0) {
-        expectedLength = receivedData - '0';  // converts ASCII to integer 
-    } else {
-        buffer[idx++] = receivedData;
-        if (idx == expectedLength) {    // got all expected bytes
-            sendPhrase(phrase, length); // respond
-            while (!(USART3->ISR & USART_ISR_TC)); // wait until message is sent
-            USART3->ICR |= USART_ICR_TCCF; // manuallt clear Flag
-            
-            // reset for next message
-            idx = 0;
-            expectedLength = 0;         
-        }
-    }
+  decode_message(receivedData);
+
+  // no need to wait for any transmissions
+  
+
 }
   return -1;
 }
 
+void decode_message(char command)
+{
+  /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
+    switch (command)
+    {
+      case 'r': // red = pin6
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);   // red
+        break;
+
+      case 'g': // green = pin 9
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
+      break;
+      case 'o': // orange = pin 8
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);  
+        break;
+      case 'b': // blue = pin 7
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET); 
+        break;
+      case 'x': // all pins LED off
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);   // red
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   // blue
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);   // organge
+        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // green
+        break;
+
+        default: // handle unknown command --> send error message
+          char error_message[55] = "Error unknown command. Valid commands (r,g,b,o,x)\n";
+          sendPhrase(error_message, sizeof(error_message));
+        break;
+    }
+
+}
 void sendPhrase(char arr[], int length) {
     for (int i = 0; i < length; i++) {
         while (!(USART3->ISR & USART_ISR_TXE));  // wait until TDR is empty
         USART3->TDR = arr[i];
     }
+  while (!(USART3->ISR & USART_ISR_TC));  // wait for any final bit
 }
 
 
