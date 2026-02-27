@@ -12,6 +12,9 @@ void My_RCC_CLK_Enable(void);
 /* USART3 Setup method */
 void USART3_Init(void);
 
+/* phrase sender method */
+void sendPhrase(char arr[], int length);
+
 void SystemClock_Config(void);
 
 /**
@@ -51,7 +54,7 @@ USART3_Init();
   // TEstting
     /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
   GPIO_InitTypeDef ledInit = {
-      .Pin = GPIO_PIN_7,
+      .Pin = GPIO_PIN_7| GPIO_PIN_9,
       .Mode = GPIO_MODE_OUTPUT_PP,
       .Speed = GPIO_SPEED_FREQ_LOW,
      .Pull = GPIO_NOPULL
@@ -60,36 +63,42 @@ USART3_Init();
   My_HAL_GPIO_Init(GPIOC, &ledInit);
 
   // Set initial LED states
-  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);   // Orange
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);   // blue
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // Orange
 
+
+  // Generate a phrase to send.
+  char phrase[] = {'H', 'e', 'l', 'l', 'o'};
+  int length = sizeof(phrase) / sizeof(phrase[0]);
   while (1)
   {
- 
-    // Check if USART3 is enabled
-    if (USART3->CR1 & USART_CR1_UE)
-    {
-        // USART is enabled - toggle an LED 
-       // My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
-        
-    }
     // Wait until TXE (Transmit Register Empty) flag is set == 1?
   if ((USART3->ISR & USART_ISR_TXE))
   {
     /* write your data */
     // testing sending 'A';
     
-    USART3->TDR = 'A';
+    //USART3->TDR = 'A';
+    sendPhrase(phrase, length);
     My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
 
   } else // do nothing for now
   {
-
+    // not sending
+    My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
   }
 
    HAL_Delay(500);
 
   }
   return -1;
+}
+
+void sendPhrase(char arr[], int length) {
+    for (int i = 0; i < length; i++) {
+        while (!(USART3->ISR & USART_ISR_TXE));  // wait until TDR is empty
+        USART3->TDR = arr[i];
+    }
 }
 
 
