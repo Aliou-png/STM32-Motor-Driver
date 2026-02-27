@@ -17,8 +17,15 @@ void sendPhrase(char arr[], int length);
 
 /* Decode Phrase */
 void decode_message(char command);
+void decode_message2(char comman); // turns on off based on buffer
+
+/* Buffered data to save old instruction */
+volatile char Buffered_command;  // global 1-byte buffer
 
 void SystemClock_Config(void);
+
+/* inturrupt */
+//void USART3_4_IRQHandler(void);
 
 /**
   * @brief  The application entry point.
@@ -31,36 +38,37 @@ int main(void)
   /* Configure the system clock */
   SystemClock_Config();
 
-/* enbale clock */
-My_RCC_CLK_Enable();
+ /* enbale clock */
+ My_RCC_CLK_Enable();
 
-/* NOTE: MUST BE DONE BEFORE SETTING UP USRART */
-/* Configure PC10 (TX) and PC11 (RX) as Alternate Function mode (AF1 for USART3) */
+  /* Intialize the buffer */
+  Buffered_command = '0';
+  /* NOTE: MUST BE DONE BEFORE SETTING UP USRART */
+  /* Configure PC10 (TX) and PC11 (RX) as Alternate Function mode (AF1 for USART3) */
 
-GPIO_InitTypeDef pinInit = {
+ GPIO_InitTypeDef pinInit = {
   .Pin = GPIO_PIN_4 | GPIO_PIN_5,  // changed to PC4 and PC5
   .Mode = GPIO_MODE_AF_PP,
   .Speed = GPIO_SPEED_FREQ_LOW,
   .Pull = GPIO_NOPULL,
-};
+ };
 
-My_HAL_GPIO_Init(GPIOC, &pinInit);
+ My_HAL_GPIO_Init(GPIOC, &pinInit);
 
-// PC4 and PC5 are pins 4 and 5, so use AFR[0]
-GPIOC->AFR[0] &= ~((0xF << (4*4)) | (0xF << (5*4))); // clear
-GPIOC->AFR[0] |= (1 << (4*4));  // AF1 for PC4 (TX)
-GPIOC->AFR[0] |= (1 << (5*4));  // AF1 for PC5 (RX)
+  // PC4 and PC5 are pins 4 and 5, so use AFR[0]
+  GPIOC->AFR[0] &= ~((0xF << (4*4)) | (0xF << (5*4))); // clear
+  GPIOC->AFR[0] |= (1 << (4*4));  // AF1 for PC4 (TX)
+  GPIOC->AFR[0] |= (1 << (5*4));  // AF1 for PC5 (RX)
 
-USART3_Init();
+  USART3_Init();
 
 
-  // TEstting
-    /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
+  /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
   GPIO_InitTypeDef ledInit = {
-      .Pin = GPIO_PIN_7| GPIO_PIN_9 | GPIO_PIN_8 | GPIO_PIN_6,
-      .Mode = GPIO_MODE_OUTPUT_PP,
-      .Speed = GPIO_SPEED_FREQ_LOW,
-     .Pull = GPIO_NOPULL
+    .Pin = GPIO_PIN_7| GPIO_PIN_9 | GPIO_PIN_8 | GPIO_PIN_6,
+    .Mode = GPIO_MODE_OUTPUT_PP,
+    .Speed = GPIO_SPEED_FREQ_LOW,
+    .Pull = GPIO_NOPULL
   };
 
   My_HAL_GPIO_Init(GPIOC, &ledInit);
@@ -75,26 +83,79 @@ USART3_Init();
   // Generate a phrase to send.
  // char phrase[] = {'H', 'e', 'l', 'l', 'o'};
  // int length = sizeof(phrase) / sizeof(phrase[0]);
-// int expectedLength = 0;
-// int idx = 0;
-// char buffer[10];
+  // int expectedLength = 0;
+  // int idx = 0;
+  // char buffer[10];
 
-while (1) {
+  while (1) {
 
-  // block until data is recieved
-  while (!(USART3->ISR & USART_ISR_RXNE));
-  
-  char receivedData = USART3->RDR; // read the data --> note wont be cleared until read
-    
-  decode_message(receivedData);
+    // DO nothing
+    // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET); 
 
-  // no need to wait for any transmissions
-  
-
-}
-  return -1;
+  }
+    return -1;
 }
 
+void USART3_4_IRQHandler(void)
+{
+    if (USART3->ISR & USART_ISR_RXNE)  // Check if data received
+    {
+    char receivedData = USART3->RDR; // Reading clears RXNE
+    if(Buffered_command == '0')
+    {
+      if ((receivedData != 'r') && (receivedData != 'b') &&
+          (receivedData != 'g') && (receivedData != 'o'))
+      {
+        char error_message[55] = "Error unknown command. Select a valid LED (r,g,b,o)\n";
+        sendPhrase(error_message, sizeof(error_message));
+      } else {
+      char message[50] = "OFF = 0, ON = 1, TOGGLE = 2\n";
+      sendPhrase(message, sizeof(message));
+      Buffered_command = receivedData;
+      }
+    }
+    else
+    {
+      decode_message2(receivedData);
+      Buffered_command = '0';
+    }
+  }
+}
+
+void decode_message2(char comman)
+{
+  /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
+    switch (Buffered_command)
+    {
+      case 'r': // red = pin6   
+      if (comman == '0') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+      if (comman == '1') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET); 
+      if (comman == '2') My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_6);
+      break;
+
+      case 'g': // green = pin 9
+       if (comman == '0') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);
+       if (comman == '1') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
+       if (comman == '2') My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
+       break;
+      case 'o': // orange = pin 8
+        if (comman == '0') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+       if (comman == '1') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET); 
+       if (comman == '2') My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_8);
+       break;
+      case 'b': // blue = pin 7
+        if (comman == '0') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);
+        if (comman == '1') My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET); 
+        if (comman == '2') My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
+        break;
+      default: // handle unknown command --> send error message
+        char error_message[30] = "Error unknown command.\n";
+        sendPhrase(error_message, sizeof(error_message));
+      break;
+    }
+}
+  
+/* Decode message directly --> tunr on and off */
 void decode_message(char command)
 {
   /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
@@ -154,13 +215,13 @@ void USART3_Init(void)
    *    Mantissa of USARTDIV --> USART_BRR_DIV_MANTISSA
   */
   
-//USART3->BRR = 69;
-uint32_t clk = HAL_RCC_GetPCLK1Freq();
-uint32_t brr = clk / 115200;
-//uint32_t brr = clk / 9600;
-USART3->BRR = brr;
+  //USART3->BRR = 69;
+  uint32_t clk = HAL_RCC_GetPCLK1Freq();
+  uint32_t brr = clk / 115200;
+  //uint32_t brr = clk / 9600;
+  USART3->BRR = brr;
   //USART3->BRR = HAL_RCC_GetPCLK1Freq() / 115200;
-  
+    
   /* USRAT3_CR1: USART3->CR1
 
     - USART Enable --> USART_CR1_UE
@@ -182,9 +243,10 @@ USART3->BRR = brr;
 
   USART3->CR1 |= USART_CR1_TE;       // Enable Transmitter
   USART3->CR1 |= USART_CR1_RE;       // Enable Receiver
-  // USART3->CR1 |= USART_CR1_RXNEIE;   // Enable RXNE interrupt for interrupt-based reception
+  USART3->CR1 |= USART_CR1_RXNEIE;   // Enable RXNE interrupt for interrupt-based reception
   USART3->CR1 |= USART_CR1_UE;       // Enable USART (do this last)
  
+
   /* USART_RDR: USART3->RDR (read-only)
    *  Read received data from here
    *    - RDR[8:0] bits (Received Data value) --> USART_RDR_RDR
@@ -205,7 +267,8 @@ USART3->BRR = brr;
    *    - Transmit Data Register Empty --> USART_ISR_TXE   (1 = ready for new data)
   */
 
-  // USART3->CR3 |= USART_CR3_IRLP;  // enable internal loopback
+  NVIC_SetPriority(USART3_4_IRQn, 0);  // 0 = highest priority
+  NVIC_EnableIRQ(USART3_4_IRQn);       // Make sure the IRQ handler can trigger --> shared with USART4
 }
 
 /**
