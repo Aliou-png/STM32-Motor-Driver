@@ -14,6 +14,7 @@ void USART3_Init(void);
 
 /* phrase sender method */
 void sendPhrase(char arr[], int length);
+/* Decode Phrase */
 
 void SystemClock_Config(void);
 
@@ -70,27 +71,32 @@ USART3_Init();
   // Generate a phrase to send.
   char phrase[] = {'H', 'e', 'l', 'l', 'o'};
   int length = sizeof(phrase) / sizeof(phrase[0]);
-  while (1)
-  {
-    // Wait until TXE (Transmit Register Empty) flag is set == 1?
-  if ((USART3->ISR & USART_ISR_TXE))
-  {
-    /* write your data */
-    // testing sending 'A';
+int expectedLength = 0;
+int idx = 0;
+char buffer[10];
+
+while (1) {
+
+  // block until data is recieved
+  while (!(USART3->ISR & USART_ISR_RXNE));
+
+    char receivedData = USART3->RDR; // read the data --> note wont be cleared until read
     
-    //USART3->TDR = 'A';
-    sendPhrase(phrase, length);
-    My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_7);
-
-  } else // do nothing for now
-  {
-    // not sending
-    My_HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_9);
-  }
-
-   HAL_Delay(500);
-
-  }
+    if (expectedLength == 0) {
+        expectedLength = receivedData - '0';  // converts ASCII to integer 
+    } else {
+        buffer[idx++] = receivedData;
+        if (idx == expectedLength) {    // got all expected bytes
+            sendPhrase(phrase, length); // respond
+            while (!(USART3->ISR & USART_ISR_TC)); // wait until message is sent
+            USART3->ICR |= USART_ICR_TCCF; // manuallt clear Flag
+            
+            // reset for next message
+            idx = 0;
+            expectedLength = 0;         
+        }
+    }
+}
   return -1;
 }
 
