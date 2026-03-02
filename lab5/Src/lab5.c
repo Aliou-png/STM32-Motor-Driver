@@ -7,6 +7,8 @@
 
 /* Set up Methods: */
 void My_RCC_CLK_Enable(void); // my own clock set up
+void stm32_I2C_init(void);
+void L3GD20_I2C_init(void);
 
 
 void SystemClock_Config(void);
@@ -22,11 +24,64 @@ int main(void)
   /* Configure the system clock */
   SystemClock_Config();
 
-  while (1)
+  /* start clock */
+  My_RCC_CLK_Enable();
+
+  /* inilize the L3GD20_I2C_init */
+  L3GD20_I2C_init();
+
+  /* iniliaze the stm32 IC2 */
+  stm32_I2C_init();
+
+  //*********************************************************************
+  // Communication:
+  uint8_t WHO_AM_I = 0;
+
+  I2C2->CR2 |= I2C_CR2_START;            // start transaction --> aautomaticall sends slave address
+
+  // --- 2. Wait for TXIS (TX empty) ---
+  while (!(I2C2->ISR & I2C_ISR_TXIS)) 
   {
- 
+    // Handle Error here
   }
-  return -1;
+
+  // --- 3. Send WHO_AM_I register address (0xF) --- 
+  I2C2->TXDR = 0x0F;
+
+  // --- 4. Wait until transfer complete (TC) ---
+  while (!(I2C2->ISR & I2C_ISR_TC))
+  {
+    // heandle wait
+  }
+
+  // --- 5. Set up CR2 for reading --- only need to change the read direction
+    I2C2->CR2 &= ~(I2C_CR2_SADD | I2C_CR2_NBYTES | I2C_CR2_RD_WRN); // clear for new transaction
+    /* Set the NBYTES and SADD bit fields */
+    I2C2->CR2 |= (1 << 16) | (0x69 << 1); // reload slave address SADD and set NBYTES = 1
+    I2C2->CR2 |= I2C_CR2_RD_WRN;  // read direction
+
+
+  I2C2->CR2 |= I2C_CR2_START;   // repeated start
+
+    // --- 6. Wait until RXNE (data ready) or NACKF (no ack) ---
+    while (!(I2C2->ISR & (I2C_ISR_RXNE | I2C_ISR_NACKF)));
+
+    // --- 7. Read the data ---
+    if (I2C2->ISR & I2C_ISR_RXNE)
+        WHO_AM_I = I2C2->RXDR;
+
+    // --- 8. Wait until transfer complete ---
+    while (!(I2C2->ISR & I2C_ISR_TC));
+
+    // --- 9. Stop the transaction ---
+    I2C2->CR2 |= I2C_CR2_STOP;
+
+
+  // while (1)
+  //{
+ 
+  //}
+  // return -1;
 }
 
 
@@ -40,6 +95,7 @@ void L3GD20_I2C_init(void)
     GPIOB->PUPDR |=  (1 << (22)) | (1 << (26));   // 01 = pull-up
   
   /* 3. Set PB11/ PB13: to Altername function mode --> 2 (2'b10)*/
+    GPIOB->MODER &= ~((3 << (11*2)) | (3 << (13*2)));  // clear bits
     GPIOB->MODER |=  (2 << (22)); // pin 11
     GPIOB->MODER |=  (2 << (26)); // pin 13
     // NOTE AFR[1] = pins 8-15, PB11 → (11 - 8) * 4 = 12, PB13 → (13 - 8) * 4 = 20
@@ -85,11 +141,16 @@ void stm32_I2C_init(void)
     /*Enable analog filter (default = enabled) Disable digital filter (set to 0) */
     I2C2->CR1 &= ~I2C_CR1_ANFOFF;     // analog filter ON
     I2C2->CR1 &= ~I2C_CR1_DNF;        // digital filter OFF
-    /* ACK Enable */
-    I2C2->CR1 |= I2C_CR1_ACK;
+
+    // set AKS
+    I2C2->CR1 |= (1 << 10);
+
+
 
   /* CR2 Set up */
 
+    /* ACK Enable */
+    // I2C2->CR2 |= I2C_CR2_NACK;
     /* Clear the NBYTES and SADD bit fields */
     // I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
     I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0)); // NBYTES is 8 bits not 7
@@ -113,11 +174,15 @@ void stm32_I2C_init(void)
     PRESC  = 1
     SCLL   = 13
     SCLH   = 0xF
-    SDADEL = 0xF
-    SCLDEL = 0x03
+    SDADEL = 0x2
+    SCLDEL = 0x4
     -----------------
   */
-    I2C2->TIMINGR = (1 << 28) | (3 << 20) | (0xF << 16) | (0xF << 8) | 13;
+I2C2->TIMINGR =  ((uint32_t)(1 & 0xF) << 28)  // PRESC
+               | ((uint32_t)(4 & 0xF) << 20)  // SCLDEL
+               | ((uint32_t)(2 & 0xF) << 16)  // SDADEL
+               | ((uint32_t)(0xF & 0xFF) << 8) // SCLH
+               | ((uint32_t)(13 & 0xFF));     // SCLL
 
   /* 7. Enable peripheral */
   I2C2->CR1 |= I2C_CR1_PE;
@@ -129,18 +194,17 @@ void stm32_I2C_init(void)
 void My_RCC_CLK_Enable(void)
 {
   //Enable GPIOC clock
-  RCC->AHB1ENR |= RCC_AHB1ENR_GPIOCEN;
+  RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
   //Enable GPIOB clock
-  RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;
+  RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
   
   // Enable clock for push button on GPIOA --> B1 connected to A
   RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
 
-  /* 1. Enable I2C2 peripheral clock */
-  RCC->APB1ENR |= RCC_APB1ENR_I2C2EN;
-
-
-
+  /* Enable I2C2 peripheral clock */
+  //RCC->AHBENR |= RCC_APB1ENR1_I2C2EN;  // enable I2C2 clock
+  // RCC->AHBENR |= RCC_APB1ENR_I2C2EN;  // Enable I2C2 clock
+  RCC->APB1ENR |= (1 << 22);  // enable I2C2 clock
 }
 
 

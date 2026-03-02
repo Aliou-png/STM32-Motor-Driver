@@ -3,6 +3,8 @@ add_executable(lab5
     Src/lab5.c
     Src/stm32f0xx_hal_msp.c
     Src/stm32f0xx_it.c
+
+    ../lab1/Src/hal_gpio.c    # Added from lab1
 )
 
 # Add the map file to the list of files to be removed with 'clean' target
