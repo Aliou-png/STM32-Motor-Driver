@@ -130,7 +130,7 @@ void clk_pmw(void)
     GPIOC->OTYPER &= ~((1 << 6) | (1 << 7));             // push-pull
     GPIOC->OSPEEDR |= ((1 << (6*2)) | (1 << (7*2)));     // speed
     GPIOC->PUPDR &= ~((3 << (6*2)) | (3 << (7*2)));      // no pull
-    GPIOC->MODER &= ~((3 << (6*2)) | (3 << (7*2)));     // clear MODER
+    GPIOC->MODER &= ~((3 << (12)) | (3 << (14)));     // clear MODER
     /* Set to Altername function mode --> 2 (2'b10)*/
     GPIOC->MODER |=  (2 << (12));
     GPIOC->MODER |=  (2 << (14));  
