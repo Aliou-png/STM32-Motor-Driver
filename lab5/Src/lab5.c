@@ -74,9 +74,53 @@ void L3GD20_I2C_init(void)
   My_HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14, GPIO_PIN_SET);  // turn pin on --> SA0 = 1
 
 }
+
 void stm32_I2C_init(void)
 {
 
+  /* 2. Disable peripheral before configuration */
+    I2C2->CR1 &= ~I2C_CR1_PE;
+
+  /* CR1 set up: */
+    /*Enable analog filter (default = enabled) Disable digital filter (set to 0) */
+    I2C2->CR1 &= ~I2C_CR1_ANFOFF;     // analog filter ON
+    I2C2->CR1 &= ~I2C_CR1_DNF;        // digital filter OFF
+    /* ACK Enable */
+    I2C2->CR1 |= I2C_CR1_ACK;
+
+  /* CR2 Set up */
+
+    /* Clear the NBYTES and SADD bit fields */
+    // I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
+    I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0)); // NBYTES is 8 bits not 7
+
+    /* Set the NBYTES and SADD bit fields */
+    I2C2->CR2 |= (1 << 16) | (0x69 << 1);
+
+    /* et the RD_WRN bit to indicate a write operation. */
+    I2C2->CR2 &= ~I2C_CR2_RD_WRN;   // Write direction (0)
+
+    /* Auto End */
+    // I2C2->CR2 &= ~I2C_CR2_AUTOEND;  // (0)manual STOP
+    I2C2->CR2 |= I2C_CR2_AUTOEND;   //    (1)automatic STOP
+
+    // NOTE when you want to send start signal --> I2C2->CR2 |= I2C_CR2_START;  // begin transaction
+    // NOTE when you want to stop a signal --> I2C2->CR2 |= I2C_CR2_STOP;  // end transaction onlt if = ~I2C_CR2_AUTOEND
+    /* Start: */
+
+
+  /*Configure timing register
+    PRESC  = 1
+    SCLL   = 13
+    SCLH   = 0xF
+    SDADEL = 0xF
+    SCLDEL = 0x03
+    -----------------
+  */
+    I2C2->TIMINGR = (1 << 28) | (3 << 20) | (0xF << 16) | (0xF << 8) | 13;
+
+  /* 7. Enable peripheral */
+  I2C2->CR1 |= I2C_CR1_PE;
 }
 
 /**
@@ -91,6 +135,9 @@ void My_RCC_CLK_Enable(void)
   
   // Enable clock for push button on GPIOA --> B1 connected to A
   RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+
+  /* 1. Enable I2C2 peripheral clock */
+  RCC->APB1ENR |= RCC_APB1ENR_I2C2EN;
 
 
 
