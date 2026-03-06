@@ -126,15 +126,15 @@ int main(void)
   // ******************************************************************************************
 
 
-
 int16_t x_axis = 0;
 int16_t y_axis = 0;
 
 while(1)
 {
-  // Wait for bus to be free
+  // Wait for bus to be free (hardware requiers a few clock cycles)
   while (I2C2->ISR & I2C_ISR_BUSY);
-  // Clear flags before each transaction
+
+  // IMPORTAN: must clear NACKF & STOPF flags manually
   I2C2->ICR |= I2C_ICR_NACKCF | I2C_ICR_STOPCF;
 
     // ---- Read X axis (OUT_X_L = 0xA8, auto increment) ----
@@ -172,7 +172,6 @@ while(1)
     while (I2C2->ISR & I2C_ISR_BUSY);
 
     // ---- Read Y axis (OUT_Y_L = 0xAA, auto increment) ----
-    // Same pattern as X, just different register address
     I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
     I2C2->CR2 |= (1 << 16) | (0x69 << 1);
     I2C2->CR2 &= ~I2C_CR2_RD_WRN;  // write
@@ -235,6 +234,7 @@ if (y_axis > threshold){
 
 
  // IMPORTAN:   Call this after L3GD20_I2C_init() and before stm32_I2C_init()
+ // clears any undefiend states:
 void I2C_Bus_Reset(void)
 {
     // Temporarily set PB13 (SCL) and PB11 (SDA) to GPIO output mode
