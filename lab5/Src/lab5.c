@@ -33,7 +33,7 @@ int main(void)
     // before ANY other initialization
     // Set up PC0 (I2C mode select)
     GPIO_InitTypeDef pc0Init = {
-        .Pin = GPIO_PIN_0 | GPIO_PIN_6 | GPIO_PIN_9,
+        .Pin = GPIO_PIN_0 | GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9,
         .Mode = GPIO_MODE_OUTPUT_PP,
         .Speed = GPIO_SPEED_FREQ_LOW,
         .Pull = GPIO_NOPULL
@@ -74,10 +74,8 @@ int main(void)
   HAL_Delay(100);
 
   // ******************************************************************************************
-  //    COMMUNICAION:
+  //   SET UP GYRO
   // ******************************************************************************************
-  
-  uint8_t WHO_AM_I = 0;
 
   // --- 1. Start Condition ---
   I2C2->CR2 |= I2C_CR2_START;  
@@ -90,53 +88,148 @@ int main(void)
   }
   My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
-  // --- 3. Send WHO_AM_I register address (0xF) --- 
-  I2C2->TXDR = 0x0F;
+  // --- 3. Request CTRL_REG1 register address 0x20 --- 
+  I2C2->TXDR = 0x20;
 
-  // --- 4. Wait until transfer complete (TC) ---
-  while (!(I2C2->ISR & I2C_ISR_TC))
-  {
-    // -- Wait --
-    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
-  }
-  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
-
-  // --- 5. Set up CR2 for reading --- only need to change the read direction
-    I2C2->CR2 &= ~(I2C_CR2_SADD | I2C_CR2_NBYTES | I2C_CR2_RD_WRN); // clear for new transaction
-    /* Set the NBYTES and SADD bit fields */
-    I2C2->CR2 |= (1 << 16) | (0x69 << 1);  // same
-    I2C2->CR2 |= I2C_CR2_RD_WRN;  // read direction
-
-    // -- 5. Restart Communication for Readign --
-    I2C2->CR2 |= I2C_CR2_START;
-
-    // --- 6. Wait until RXNE (data ready) or NACKF (no ack) ---
-    while (!(I2C2->ISR & (I2C_ISR_RXNE | I2C_ISR_NACKF)))
+    // ---  Wait for TXIS (TX empty) - AGAIN ---
+    while (!(I2C2->ISR & I2C_ISR_TXIS)) 
     {
-      // wait:
+      // Handle Wait
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
     }
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+    /*
+     - Bit [0] --> X axis =  on
+     - Bit [1] --> Y axis =  on
+     - Bit [2] --> Z axis =  off
+     - Bit [3] --> offnormal mode (out of power down) = on
+     - everything else off
 
-    // --- 7. Read the data ---
-    if (I2C2->ISR & I2C_ISR_RXNE)
-      WHO_AM_I = I2C2->RXDR;
+     send: CTRL_REG1 = 0x0B
+    */
+    // --- 3. Send CTRL_REG1 = CTRL_REG1 = 0x0B --- 
+    I2C2->TXDR = 0x0B;
 
-    // --- 8. Wait until transfer complete ---
+    // --- 4. Wait until transfer complete (TC) ---
     while (!(I2C2->ISR & I2C_ISR_TC))
     {
-      // wait
+      // -- Wait --
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
     }
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
-    // --- 9. Stop the transaction ---
+    // --- 9. Stoptransaction ---
     I2C2->CR2 |= I2C_CR2_STOP;
 
+  // ******************************************************************************************
+  //   Start reading X, Y
+  // ******************************************************************************************
 
-  // FINISHED: SUCCESS
-  if (WHO_AM_I == 211)
-    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);   // Orange
+
+
+int16_t x_axis = 0;
+int16_t y_axis = 0;
+
+while(1)
+{
+  // Wait for bus to be free
+  while (I2C2->ISR & I2C_ISR_BUSY);
+  // Clear flags before each transaction
+  I2C2->ICR |= I2C_ICR_NACKCF | I2C_ICR_STOPCF;
+
+    // ---- Read X axis (OUT_X_L = 0xA8, auto increment) ----
+    // Step 1: Write register address
+    I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
+    I2C2->CR2 |= (1 << 16) | (0x69 << 1);
+    I2C2->CR2 &= ~I2C_CR2_RD_WRN;  // write
+    I2C2->CR2 |= I2C_CR2_START;
+
+    while (!(I2C2->ISR & I2C_ISR_TXIS));
+    I2C2->TXDR = 0xA8;  // OUT_X_L with MSB set for auto increment
+
+    while (!(I2C2->ISR & I2C_ISR_TC));
+
+    // Step 2: Read 2 bytes
+    I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
+    I2C2->CR2 |= (2 << 16) | (0x69 << 1);
+    I2C2->CR2 |= I2C_CR2_RD_WRN;  // read
+    I2C2->CR2 |= I2C_CR2_START;  // repeated start
+
+    uint8_t x_low, x_high;
+    while (!(I2C2->ISR & I2C_ISR_RXNE));
+    x_low = I2C2->RXDR;
+
+    while (!(I2C2->ISR & I2C_ISR_RXNE));
+    x_high = I2C2->RXDR;
+
+    while (!(I2C2->ISR & I2C_ISR_TC));
+    I2C2->CR2 |= I2C_CR2_STOP;
+
+    // Assemble 16 bit value
+    x_axis = (int16_t)((x_high << 8) | x_low);
+
+    // Wait for bus to be free before Y
+    while (I2C2->ISR & I2C_ISR_BUSY);
+
+    // ---- Read Y axis (OUT_Y_L = 0xAA, auto increment) ----
+    // Same pattern as X, just different register address
+    I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
+    I2C2->CR2 |= (1 << 16) | (0x69 << 1);
+    I2C2->CR2 &= ~I2C_CR2_RD_WRN;  // write
+    I2C2->CR2 |= I2C_CR2_START;
+
+    while (!(I2C2->ISR & I2C_ISR_TXIS));
+    I2C2->TXDR = 0xAA;  // OUT_Y_L with MSB set for auto increment
+
+    while (!(I2C2->ISR & I2C_ISR_TC));
+
+    I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
+    I2C2->CR2 |= (2 << 16) | (0x69 << 1);
+    I2C2->CR2 |= I2C_CR2_RD_WRN;  // read
+    I2C2->CR2 |= I2C_CR2_START;
+
+    uint8_t y_low, y_high;
+    while (!(I2C2->ISR & I2C_ISR_RXNE));
+    y_low = I2C2->RXDR;
+
+    while (!(I2C2->ISR & I2C_ISR_RXNE));
+    y_high = I2C2->RXDR;
+
+    while (!(I2C2->ISR & I2C_ISR_TC));
+    I2C2->CR2 |= I2C_CR2_STOP;
+
+    // Assemble 16 bit value
+    y_axis = (int16_t)((y_high << 8) | y_low);
+
+    // ---- Update LEDs ----
+    // threshold to avoid noise triggering LEDs
+    int16_t threshold = 700;
+
+    if (x_axis > threshold){
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);
+} else if (x_axis < -threshold) {
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);
+} else {
+    // within threshold - turn both off
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);
+}
+
+if (y_axis > threshold){
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
+} else if (y_axis < -threshold){
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
+} else {
+    // within threshold - turn both off
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);
+}
+
+}
 
 }
 
@@ -220,7 +313,7 @@ void stm32_I2C_init(void)
     I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0)); // NBYTES is 8 bits not 7
 
   /* Set the NBYTES and SADD bit fields */
-    I2C2->CR2 |= (1 << 16) | (0x69 << 1);
+    I2C2->CR2 |= (2 << 16) | (0x69 << 1);
 
     /* set the RD_WRN bit to indicate a write operation. */
     I2C2->CR2 &= ~I2C_CR2_RD_WRN;   // Write direction (0)
