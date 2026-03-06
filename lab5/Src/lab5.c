@@ -10,6 +10,8 @@ void My_RCC_CLK_Enable(void); // my own clock set up
 void stm32_I2C_init(void);
 void L3GD20_I2C_init(void);
 
+/* IMPORTAN: Reset Buss */
+void I2C_Bus_Reset(void);
 
 void SystemClock_Config(void);
 
@@ -27,23 +29,66 @@ int main(void)
   /* start clock */
   My_RCC_CLK_Enable();
 
-  /* inilize the L3GD20_I2C_init */
-  L3GD20_I2C_init();
+    // Set PC0 and PB14 HIGH immediately after clocks
+    // before ANY other initialization
+    // Set up PC0 (I2C mode select)
+    GPIO_InitTypeDef pc0Init = {
+        .Pin = GPIO_PIN_0 | GPIO_PIN_6 | GPIO_PIN_9,
+        .Mode = GPIO_MODE_OUTPUT_PP,
+        .Speed = GPIO_SPEED_FREQ_LOW,
+        .Pull = GPIO_NOPULL
+    };
+    My_HAL_GPIO_Init(GPIOC, &pc0Init);
+    // Set up PB14 (SA0 address select)
+    GPIO_InitTypeDef pb14Init = {
+        .Pin = GPIO_PIN_14,
+        .Mode = GPIO_MODE_OUTPUT_PP,
+        .Speed = GPIO_SPEED_FREQ_LOW,
+        .Pull = GPIO_NOPULL
+    };
+    My_HAL_GPIO_Init(GPIOB, &pb14Init);
+    
+    /* 5.2 Setting the GPIO Modes
+    - PC0 → mode select (SPI vs I2C)
+      0: SPI mode
+      1: I2C mode
+    - PB14 → I2C address select sets SA0: (This sets the LSB of the I2C address.)
+      SA0 = 0 → 0x68
+      SA0 = 1 → 0x69
+    */
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_SET);  // turn pin on --> Mode = I2C
+    My_HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14, GPIO_PIN_SET);  // turn pin on --> SA0 = 1
 
-  /* iniliaze the stm32 IC2 */
+    L3GD20_I2C_init();
+    // ******************************************************************************************
+    //    IMPORTANT: RESET I2C2 BUSS
+    // ******************************************************************************************
+    I2C_Bus_Reset();
+
+
+  // 5. Initialize I2C peripheral
   stm32_I2C_init();
 
-  //*********************************************************************
-  // Communication:
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);
+  HAL_Delay(100);
+
+  // ******************************************************************************************
+  //    COMMUNICAION:
+  // ******************************************************************************************
+  
   uint8_t WHO_AM_I = 0;
 
-  I2C2->CR2 |= I2C_CR2_START;            // start transaction --> aautomaticall sends slave address
+  // --- 1. Start Condition ---
+  I2C2->CR2 |= I2C_CR2_START;  
 
   // --- 2. Wait for TXIS (TX empty) ---
   while (!(I2C2->ISR & I2C_ISR_TXIS)) 
   {
-    // Handle Error here
+    // Handle Wait
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
   }
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
   // --- 3. Send WHO_AM_I register address (0xF) --- 
   I2C2->TXDR = 0x0F;
@@ -51,83 +96,105 @@ int main(void)
   // --- 4. Wait until transfer complete (TC) ---
   while (!(I2C2->ISR & I2C_ISR_TC))
   {
-    // heandle wait
+    // -- Wait --
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
   }
+  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
   // --- 5. Set up CR2 for reading --- only need to change the read direction
     I2C2->CR2 &= ~(I2C_CR2_SADD | I2C_CR2_NBYTES | I2C_CR2_RD_WRN); // clear for new transaction
     /* Set the NBYTES and SADD bit fields */
-    I2C2->CR2 |= (1 << 16) | (0x69 << 1); // reload slave address SADD and set NBYTES = 1
+    I2C2->CR2 |= (1 << 16) | (0x69 << 1);  // same
     I2C2->CR2 |= I2C_CR2_RD_WRN;  // read direction
 
-
-  I2C2->CR2 |= I2C_CR2_START;   // repeated start
+    // -- 5. Restart Communication for Readign --
+    I2C2->CR2 |= I2C_CR2_START;
 
     // --- 6. Wait until RXNE (data ready) or NACKF (no ack) ---
-    while (!(I2C2->ISR & (I2C_ISR_RXNE | I2C_ISR_NACKF)));
+    while (!(I2C2->ISR & (I2C_ISR_RXNE | I2C_ISR_NACKF)))
+    {
+      // wait:
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
+    }
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
     // --- 7. Read the data ---
     if (I2C2->ISR & I2C_ISR_RXNE)
-        WHO_AM_I = I2C2->RXDR;
+      WHO_AM_I = I2C2->RXDR;
 
     // --- 8. Wait until transfer complete ---
-    while (!(I2C2->ISR & I2C_ISR_TC));
+    while (!(I2C2->ISR & I2C_ISR_TC))
+    {
+      // wait
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
+    }
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
 
     // --- 9. Stop the transaction ---
     I2C2->CR2 |= I2C_CR2_STOP;
 
 
-  // while (1)
-  //{
- 
-  //}
-  // return -1;
+  // FINISHED: SUCCESS
+  if (WHO_AM_I == 211)
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET);   // Orange
+
 }
 
 
+ // IMPORTAN:   Call this after L3GD20_I2C_init() and before stm32_I2C_init()
+void I2C_Bus_Reset(void)
+{
+    // Temporarily set PB13 (SCL) and PB11 (SDA) to GPIO output mode
+    GPIOB->MODER &= ~((3 << (13*2)) | (3 << (11*2)));
+    GPIOB->MODER |=  (1 << (13*2)) | (1 << (11*2));
+
+    // Toggle SCL 9 times to unstick any stuck slave
+    for (int i = 0; i < 9; i++)
+    {
+        GPIOB->ODR &= ~(1 << 13);  // SCL LOW
+        HAL_Delay(1);
+        GPIOB->ODR |=  (1 << 13);  // SCL HIGH
+        HAL_Delay(1);
+    }
+
+    // Manual STOP condition: SDA low then high while SCL high
+    GPIOB->ODR &= ~(1 << 11);  // SDA LOW
+    HAL_Delay(1);
+    GPIOB->ODR |=  (1 << 11);  // SDA HIGH
+    HAL_Delay(1);
+
+    // Restore PB13 and PB11 back to Alternate Function mode for I2C
+    GPIOB->MODER &= ~((3 << (13*2)) | (3 << (11*2)));
+    GPIOB->MODER |=  (2 << (13*2)) | (2 << (11*2));
+
+    // Give gyro time to recover
+    HAL_Delay(50);
+}
+
 void L3GD20_I2C_init(void)
 {
-  // 1. Set PB11/ PB13: Open-Drain
+  // 1. Set PB11/ PB10: Open-Drain
     GPIOB->OTYPER |= (1 << 11) | (1 << 13);
 
-  // 2. Set PB11/ PB13: pull-up
-    GPIOB->PUPDR &= ~((3 << (22)) | (3 << (26))); // clear
-    GPIOB->PUPDR |=  (1 << (22)) | (1 << (26));   // 01 = pull-up
+  // 2. Set PB11/ PB10: NO pull-up, external ones handle it
+    GPIOB->PUPDR &= ~((3 << (2*11)) | (3 << (2*13))); // clear
   
   /* 3. Set PB11/ PB13: to Altername function mode --> 2 (2'b10)*/
-    GPIOB->MODER &= ~((3 << (11*2)) | (3 << (13*2)));  // clear bits
-    GPIOB->MODER |=  (2 << (22)); // pin 11
-    GPIOB->MODER |=  (2 << (26)); // pin 13
-    // NOTE AFR[1] = pins 8-15, PB11 → (11 - 8) * 4 = 12, PB13 → (13 - 8) * 4 = 20
+    GPIOB->MODER &= ~((3 << (11*2)) | (3 << (2*13)));  // clear bits
+    GPIOB->MODER |=  (2 << (2*11)); // pin 11
+    GPIOB->MODER |=  (2 << (2*13)); // pin 13
+    // NOTE AFR[1] = pins 8-15, PB11 → (11 - 8) * 4 = 12, PB10 → (13 - 8) * 4 = 20
     GPIOB->AFR[1] &= ~((0xF << 12) | (0xF << 20)); // clear  bits AF5 (leave others that might be set)
     
-    // Set PB11: to alternate function mode (I2C2_SDA) --> AF5, open-drain output
-    GPIOB->AFR[1] |=  (5 << 12);
-    // Set PB13 to alternate function mode (I2C2_SCL) --> AF5, open-drain output type
+    // Set PB11: to alternate function mode (I2C2_SDA) --> AF1, open-drain output
+    GPIOB->AFR[1] |=  (1 << 12);
+    // Set PB10 to alternate function mode (I2C2_SCL) --> AF1, open-drain output type
     GPIOB->AFR[1] |=  (5 << 20); 
 
-  /* Set up PB14 */
-    GPIOB->MODER &= ~(3 << (28)); // Set PB14 to general purpose output
-    GPIOB->MODER |=  (1 << (28)); // 01 = output
-    GPIOB->OTYPER &= ~(1 << 14); // Push-pull
-
-  /* Set up GPIOC PinC0 */
-    GPIOC->MODER &= ~(3 << (0));  // Set PC0 to general purpose output
-    GPIOC->MODER |=  (1 << (0));  // 01 = output
-    GPIOC->OTYPER &= ~(1 << 0);   // Push-pull
-    GPIOC->PUPDR &= ~(3 << (0));  // No pull-up/down
-
-  /* 5.2 Setting the GPIO Modes
-
-    - PC0 → mode select (SPI vs I2C)
-      0: SPI mode
-      1: I2C mode
-    - PB14 → I2C address select sets SA0: (This sets the LSB of the I2C address.)
-      SA0 = 0 → 0x68
-      SA0 = 1 → 0x69
-  */
-  My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_SET);  // turn pin on --> Mode = I2C
-  My_HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14, GPIO_PIN_SET);  // turn pin on --> SA0 = 1
+  // Force PB15 to input mode, no pull up/down - do NOT drive this pin
+    GPIOB->MODER &= ~(3 << (15*2));  // input mode (00)
+    GPIOB->PUPDR &= ~(3 << (15*2));  // no pull up or down
+    GPIOB->OTYPER &= ~(1 << 15);     // clear output type
 
 }
 
@@ -142,28 +209,25 @@ void stm32_I2C_init(void)
     I2C2->CR1 &= ~I2C_CR1_ANFOFF;     // analog filter ON
     I2C2->CR1 &= ~I2C_CR1_DNF;        // digital filter OFF
 
-    // set AKS
-    I2C2->CR1 |= (1 << 10);
+    // SBC is for slave mode only. You are the master. 
+    // I2C2->CR1 |= (1 << 10);
 
 
 
   /* CR2 Set up */
 
-    /* ACK Enable */
-    // I2C2->CR2 |= I2C_CR2_NACK;
     /* Clear the NBYTES and SADD bit fields */
-    // I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0));
     I2C2->CR2 &= ~((0xFF << 16) | (0x3FF << 0)); // NBYTES is 8 bits not 7
 
-    /* Set the NBYTES and SADD bit fields */
+  /* Set the NBYTES and SADD bit fields */
     I2C2->CR2 |= (1 << 16) | (0x69 << 1);
 
-    /* et the RD_WRN bit to indicate a write operation. */
+    /* set the RD_WRN bit to indicate a write operation. */
     I2C2->CR2 &= ~I2C_CR2_RD_WRN;   // Write direction (0)
 
     /* Auto End */
-    // I2C2->CR2 &= ~I2C_CR2_AUTOEND;  // (0)manual STOP
-    I2C2->CR2 |= I2C_CR2_AUTOEND;   //    (1)automatic STOP
+     I2C2->CR2 &= ~I2C_CR2_AUTOEND;  // (0)manual STOP
+    // I2C2->CR2 |= I2C_CR2_AUTOEND;   //    (1)automatic STOP
 
     // NOTE when you want to send start signal --> I2C2->CR2 |= I2C_CR2_START;  // begin transaction
     // NOTE when you want to stop a signal --> I2C2->CR2 |= I2C_CR2_STOP;  // end transaction onlt if = ~I2C_CR2_AUTOEND
@@ -178,7 +242,7 @@ void stm32_I2C_init(void)
     SCLDEL = 0x4
     -----------------
   */
-I2C2->TIMINGR =  ((uint32_t)(1 & 0xF) << 28)  // PRESC
+ I2C2->TIMINGR =  ((uint32_t)(1 & 0xF) << 28)  // PRESC
                | ((uint32_t)(4 & 0xF) << 20)  // SCLDEL
                | ((uint32_t)(2 & 0xF) << 16)  // SDADEL
                | ((uint32_t)(0xF & 0xFF) << 8) // SCLH
