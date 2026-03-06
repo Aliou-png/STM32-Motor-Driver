@@ -266,8 +266,6 @@ void My_RCC_CLK_Enable(void)
   RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
 
   /* Enable I2C2 peripheral clock */
-  //RCC->AHBENR |= RCC_APB1ENR1_I2C2EN;  // enable I2C2 clock
-  // RCC->AHBENR |= RCC_APB1ENR_I2C2EN;  // Enable I2C2 clock
   RCC->APB1ENR |= (1 << 22);  // enable I2C2 clock
 }
 
