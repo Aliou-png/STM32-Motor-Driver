@@ -25,7 +25,8 @@
              "executable": "${command:cmake.launchTargetPath}",
             //"executable": "${workspaceFolder}/build/lab3/lab3.elf",
             // "executable": "${workspaceFolder}/build/lab4/lab4.elf", // for running debugger
-            "executable": "${workspaceFolder}/build/lab5/lab5.elf", // for running debugger
+            //"executable": "${workspaceFolder}/build/lab5/lab5.elf", // for running debugger
+            "executable": "${workspaceFolder}/build/lab6/lab6.elf", // for running debugger
             "name": "RTT graphing",
             "request": "launch",
             "type": "cortex-debug",

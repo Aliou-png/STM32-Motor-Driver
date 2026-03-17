@@ -75,7 +75,8 @@ void My_RCC_CLK_Enable(void)
   RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
 
   // ADC clock enable
-  RCC->AHBENR |= RCC_APB2ENR_ADCEN;
+  //RCC->AHBENR |= RCC_APB2ENR_ADCEN;
+  RCC->APB2ENR |= RCC_APB2ENR_ADCEN;
 
 }
 /*********************************************************************
@@ -86,12 +87,15 @@ void ADC_init(void)
   /*******************  ADC_CFGR1 register  *****************/
     ADC1->CFGR1 |= ADC_CFGR1_RES_1; // (10) = 8-bit resolution
     ADC1->CFGR1 &= ~ ADC_CFGR1_ALIGN; // alighment (0) right, (1) left
-    ADC1->CFGR1 |= ADC_CFGR1_EXTEN; // external trigger anable
-    ADC1->CFGR1 &= ~ADC_CFGR1_EXTEN_0; // external trigger 0
+    //ADC1->CFGR1 |= ADC_CFGR1_EXTEN; // external trigger anable
+    
+    ADC1->CFGR1 &= ~ADC_CFGR1_EXTEN;   // force both EXTEN bits to 00
+    
+    // ADC1->CFGR1 &= ~ADC_CFGR1_EXTEN_0; // external trigger 0
     ADC1->CFGR1 |= ADC_CFGR1_CONT; // contirnouse conversion mode --> Note Discontinouse must be off
     ADC1->CFGR1 &= ~ADC_CFGR1_DISCEN; // discontinouse --> must be off
     ADC1->CFGR1 &= ~ADC_CFGR1_AUTOFF; // Auto off --> do not want on
-    ADC1->CFGR1 |= ~ADC_CFGR1_EXTEN_0 ; // External (00) set by software
+    // ADC1->CFGR1 |= ~ADC_CFGR1_EXTEN_0 ; // External (00) set by software
 
   /*******************  Watch Dog set up  ***********************/ 
     ADC1->TR |= (200 << 16);  // set high threshold to 200
@@ -137,6 +141,16 @@ void LED_init(void)
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   // blue
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);   // organge
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // green
+
+    /********* Set up PC0 *********/
+    GPIO_InitTypeDef adcPin = {
+        .Pin  = GPIO_PIN_0,
+        .Mode = GPIO_MODE_ANALOG,
+        .Pull = GPIO_NOPULL
+    };
+    
+    HAL_GPIO_Init(GPIOC, &adcPin);
+    // GPIOC->MODER |= (3 << (0 * 2));  // PC0 analog mode = 11
 }
 /*********************************************************************
  *  WatchDog Handler:
