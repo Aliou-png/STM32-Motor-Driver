@@ -3,6 +3,17 @@
 
 void SystemClock_Config(void);
 
+// from lab 1:
+#include "assert.h"
+#include "../../lab1/Inc/hal_gpio.h"
+
+/* Set up Methods: */
+void My_RCC_CLK_Enable(void); // my own clock set up
+void LED_init(void); // LED set up
+void ADC_init(void); // ADC set up and start up
+
+
+
 /**
   * @brief  The application entry point.
   * @retval int
@@ -14,11 +25,108 @@ int main(void)
   /* Configure the system clock */
   SystemClock_Config();
 
-  while (1)
+  My_RCC_CLK_Enable(); // my own clock set up
+  LED_init(); // LED set up
+  ADC_init(); // ADC set up and start up
+
+  uint8_t ADC_value;
+  while(1)
   {
- 
+    ADC_value = ADC1->DR;  // read ADC value (0-255)
+    
+    // Blue - lowest
+    if (ADC_value > 50)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   
+    
+    // Green - low middle
+    if (ADC_value > 100)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET); 
+    
+    // Orange - high middle
+    if (ADC_value > 150)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+    
+    // Red - highest
+    if (ADC_value > 200)
+       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
   }
   return -1;
+}
+
+
+
+/*********************************************************************
+ *  Peripheral Clock Configuration:
+ *********************************************************************/
+void My_RCC_CLK_Enable(void)
+{
+  //Enable GPIOC clock
+  RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
+
+  // ADC clock enable
+  RCC->AHBENR |= RCC_APB2ENR_ADCEN;
+
+}
+/*********************************************************************
+ *  ADC Configuration:
+ *********************************************************************/
+void ADC_init(void)
+{
+  /*******************  ADC_CFGR1 register  *****************/
+    ADC1->CFGR1 |= ADC_CFGR1_RES_1; // (10) = 8-bit resolution
+    ADC1->CFGR1 &= ~ ADC_CFGR1_ALIGN; // alighment (0) right, (1) left
+    ADC1->CFGR1 |= ADC_CFGR1_EXTEN; // external trigger anable
+    ADC1->CFGR1 &= ~ADC_CFGR1_EXTEN_0; // external trigger 0
+    ADC1->CFGR1 |= ADC_CFGR1_CONT; // contirnouse conversion mode --> Note Discontinouse must be off
+    ADC1->CFGR1 &= ~ADC_CFGR1_DISCEN; // discontinouse --> must be off
+    ADC1->CFGR1 &= ~ADC_CFGR1_AUTOFF; // Auto off --> do not want on
+    // ADC->CFGR1 &= ~ ADC_CFGR1_AWD1SGL // watch dog enable --> off for this part
+
+    ADC1->CFGR1 |= ~ADC_CFGR1_EXTEN_0 ; // External (00) set by software
+
+  /*******************  ADC_CHSELK register  ***********************/
+    ADC1->CHSELR |= ADC_CHSELR_CHSEL10;  // PC0 = ADC_IN10
+
+  /*******************  Calibrate  ***********************/ 
+    ADC1->CR &= ~ADC_CR_ADEN;           // Must be Disabled ADC
+    ADC1->CR |= ADC_CR_ADCAL;          // start calibration
+    while(ADC1->CR & ADC_CR_ADCAL);    // wait for hardware to clear flag
+
+  /*******************  Enable ADC  ***********************/
+    ADC1->CR |= ADC_CR_ADEN;           // enable ADC
+    while(!(ADC1->ISR & ADC_ISR_ADRDY)); // wait for hardware to set ready flag
+
+    /*******************  Enable ADC  ***********************/
+    ADC1->CR |= ADC_CR_ADSTART;        // start continuous conversions
+}
+/*********************************************************************
+ *  LED Configuration:
+*********************************************************************/
+void LED_init(void)
+ {
+    /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
+    GPIO_InitTypeDef ledInit = {
+      .Pin = GPIO_PIN_7| GPIO_PIN_9 | GPIO_PIN_8 | GPIO_PIN_6,
+      .Mode = GPIO_MODE_OUTPUT_PP,
+      .Speed = GPIO_SPEED_FREQ_LOW,
+      .Pull = GPIO_NOPULL
+    };
+
+    My_HAL_GPIO_Init(GPIOC, &ledInit);
+
+    // Set initial LED states
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);   // red
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   // blue
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);   // organge
+    My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // green
 }
 
 /**
