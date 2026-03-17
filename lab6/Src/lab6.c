@@ -12,6 +12,9 @@ void My_RCC_CLK_Enable(void); // my own clock set up
 void LED_init(void); // LED set up
 void ADC_init(void); // ADC set up and start up
 
+/* Global Watch dog count */
+volatile uint32_t watchdog_count = 0; 
+void ADC1_IRQHandler(void); // handler
 
 
 /**
@@ -88,9 +91,16 @@ void ADC_init(void)
     ADC1->CFGR1 |= ADC_CFGR1_CONT; // contirnouse conversion mode --> Note Discontinouse must be off
     ADC1->CFGR1 &= ~ADC_CFGR1_DISCEN; // discontinouse --> must be off
     ADC1->CFGR1 &= ~ADC_CFGR1_AUTOFF; // Auto off --> do not want on
-    // ADC->CFGR1 &= ~ ADC_CFGR1_AWD1SGL // watch dog enable --> off for this part
-
     ADC1->CFGR1 |= ~ADC_CFGR1_EXTEN_0 ; // External (00) set by software
+
+  /*******************  Watch Dog set up  ***********************/ 
+    ADC1->TR |= (200 << 16);  // set high threshold to 200
+    ADC1->TR |= (50 << 0);    // set low threshold to 50
+    ADC1->CFGR1 |= ADC_CFGR1_AWDEN;    // enable analog watchdog
+    ADC1->CFGR1 |= ADC_CFGR1_AWDSGL;   // watch a single channel
+    ADC1->CFGR1 |= (10 << 26);          // watch channel 10 (PC0)
+    ADC1->IER |= ADC_IER_AWDIE;  // enable watchdog interrupt
+    NVIC_EnableIRQ(ADC1_IRQn);  // tell the processor to listen for ADC interrupts
 
   /*******************  ADC_CHSELK register  ***********************/
     ADC1->CHSELR |= ADC_CHSELR_CHSEL10;  // PC0 = ADC_IN10
@@ -111,7 +121,7 @@ void ADC_init(void)
  *  LED Configuration:
 *********************************************************************/
 void LED_init(void)
- {
+{
     /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
     GPIO_InitTypeDef ledInit = {
       .Pin = GPIO_PIN_7| GPIO_PIN_9 | GPIO_PIN_8 | GPIO_PIN_6,
@@ -127,6 +137,32 @@ void LED_init(void)
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   // blue
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);   // organge
     My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);   // green
+}
+/*********************************************************************
+ *  WatchDog Handler:
+*********************************************************************/
+void ADC1_IRQHandler(void)
+{
+    if (ADC1->ISR & ADC_ISR_AWD)
+    {
+        uint8_t ADC_Capture = ADC1->DR;  // save value incase it changes
+        watchdog_count++;
+        // only toggle LED every 1000 triggers
+        if (watchdog_count >= 1000)
+        {
+          if(ADC_Capture > 200) // voltage to high!!
+          {
+            My_HAL_GPIO_TogglePin(GPIOC,GPIO_PIN_6);
+          }
+          else if (ADC_Capture < 50) // voltage to low
+          {
+            My_HAL_GPIO_TogglePin(GPIOC,GPIO_PIN_7);
+          }
+          watchdog_count = 0; // reset counter
+        }
+        // clear the flag
+        ADC1->ISR |= ADC_ISR_AWD;
+    }
 }
 
 /**
