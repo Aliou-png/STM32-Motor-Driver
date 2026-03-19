@@ -37,10 +37,10 @@ int main(void)
   My_RCC_CLK_Enable(); // my own clock set up
 
   /* Run ADC loop */
-  //ADC_loop();
+  ADC_loop();
 
   /* Run DAC */
-  DAC_loop();
+  //DAC_loop();
 
   return -1;
 }
@@ -76,14 +76,15 @@ void ADC_init(void)
     // ADC1->CFGR1 |= ~ADC_CFGR1_EXTEN_0 ; // External (00) set by software
 
   /*******************  Watch Dog set up  ***********************/ 
-    ADC1->TR |= (200 << 16);  // set high threshold to 200
+ // ADC1->TR &= ~ADC_TR_HT;   // clear high threshold bits first
+ADC1->TR &= ~ADC_TR_LT;   // clear low threshold bits first
+    ADC1->TR |= (250 << 16);  // set high threshold to 200
     ADC1->TR |= (50 << 0);    // set low threshold to 50
     ADC1->CFGR1 |= ADC_CFGR1_AWDEN;    // enable analog watchdog
     ADC1->CFGR1 |= ADC_CFGR1_AWDSGL;   // watch a single channel
     ADC1->CFGR1 |= (10 << 26);          // watch channel 10 (PC0)
-    ADC1->IER |= ADC_IER_AWDIE;  // enable watchdog interrupt
     NVIC_EnableIRQ(ADC1_IRQn);  // tell the processor to listen for ADC interrupts
-
+    ADC1->IER |= ADC_IER_AWDIE;  // enable watchdog interrupt
   /*******************  ADC_CHSELK register  ***********************/
     ADC1->CHSELR |= ADC_CHSELR_CHSEL10;  // PC0 = ADC_IN10
 
@@ -141,6 +142,7 @@ void ADC_loop(void)
   while(1)
   {
     ADC_value = ADC1->DR;  // read ADC value (0-255)
+      
     // Blue - lowest
     if (ADC_value > 50)
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
@@ -148,19 +150,19 @@ void ADC_loop(void)
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   
     
     // Green - low middle
-    if (ADC_value > 100)
+    if (ADC_value > 75)
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
     else
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET); 
     
     // Orange - high middle
-    if (ADC_value > 150)
+    if (ADC_value > 100)
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
     else
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
     
     // Red - highest
-    if (ADC_value > 200)
+    if (ADC_value > 150)
        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
     else
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
@@ -198,7 +200,6 @@ void DAC_GPIO_init(void)
     My_HAL_GPIO_Init(GPIOA, &dacInit);
 
 }
-
 /*********************************************************************
  *  Main DAC loop:
  *********************************************************************/
@@ -252,15 +253,24 @@ void DAC_loop(void)
 *********************************************************************/
 void ADC1_IRQHandler(void)
 {
+
+  
     if (ADC1->ISR & ADC_ISR_AWD)
     {
+        // DISABLE INTERRUPT FIRST THING!
+        // ADC1->IER &= ~ADC_IER_AWDIE;  // ← missing this!
+
         uint8_t ADC_Capture = ADC1->DR;  // save value incase it changes
         watchdog_count++;
-        // only toggle LED every 1000 triggers
-        if (watchdog_count >= 1000)
+        // only toggle LED every 10000 triggers
+        if (watchdog_count >= 10000)
         {
-          if(ADC_Capture > 200) // voltage to high!!
+          if(ADC_Capture > 220) // voltage to high!!
           {
+           // My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+            My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);
+            My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+            My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET);
             My_HAL_GPIO_TogglePin(GPIOC,GPIO_PIN_6);
           }
           else if (ADC_Capture < 50) // voltage to low
@@ -270,7 +280,11 @@ void ADC1_IRQHandler(void)
           watchdog_count = 0; // reset counter
         }
         // clear the flag
-        ADC1->ISR |= ADC_ISR_AWD;
+        //ADC1->ISR |= ADC_ISR_AWD;
+        ADC1->ISR = ADC_ISR_AWD;  // write directly, not OR
+        // re-enable watchdog interrupt
+       // ADC1->IER |= ADC_IER_AWDIE;
+      
     }
 }
 
