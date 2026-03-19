@@ -9,8 +9,10 @@ void SystemClock_Config(void);
 
 /* Set up Methods: */
 void My_RCC_CLK_Enable(void); // my own clock set up
-void LED_init(void); // LED set up
+void Pin_init(void); // LED set up
 void ADC_init(void); // ADC set up and start up
+
+void ADC_loop(void); // handle all the ADC part of the lab
 
 /* Global Watch dog count */
 volatile uint32_t watchdog_count = 0; 
@@ -27,44 +29,14 @@ int main(void)
   HAL_Init();
   /* Configure the system clock */
   SystemClock_Config();
-
   My_RCC_CLK_Enable(); // my own clock set up
-  LED_init(); // LED set up
-  ADC_init(); // ADC set up and start up
 
-  uint8_t ADC_value;
-  while(1)
-  {
-    ADC_value = ADC1->DR;  // read ADC value (0-255)
-    
-    // Blue - lowest
-    if (ADC_value > 50)
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
-    else
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   
-    
-    // Green - low middle
-    if (ADC_value > 100)
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
-    else
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET); 
-    
-    // Orange - high middle
-    if (ADC_value > 150)
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
-    else
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
-    
-    // Red - highest
-    if (ADC_value > 200)
-       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
-    else
-      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
-  }
+  /* Run ADC loop */
+  ADC_loop();
+
+
   return -1;
 }
-
-
 
 /*********************************************************************
  *  Peripheral Clock Configuration:
@@ -77,7 +49,6 @@ void My_RCC_CLK_Enable(void)
   // ADC clock enable
   //RCC->AHBENR |= RCC_APB2ENR_ADCEN;
   RCC->APB2ENR |= RCC_APB2ENR_ADCEN;
-
 }
 /*********************************************************************
  *  ADC Configuration:
@@ -124,7 +95,7 @@ void ADC_init(void)
 /*********************************************************************
  *  LED Configuration:
 *********************************************************************/
-void LED_init(void)
+void Pin_init(void)
 {
     /* Set UP LEDs*/  // 9 = green, 6 = red, 7 = blue, 8 = orange
     GPIO_InitTypeDef ledInit = {
@@ -150,7 +121,44 @@ void LED_init(void)
     };
     
     HAL_GPIO_Init(GPIOC, &adcPin);
-    // GPIOC->MODER |= (3 << (0 * 2));  // PC0 analog mode = 11
+}
+/*********************************************************************
+ *  ADC loop:
+*********************************************************************/
+void ADC_loop(void)
+{
+  Pin_init(); // LED set up
+  ADC_init(); // ADC set up and start up
+
+  uint8_t ADC_value;
+  while(1)
+  {
+    ADC_value = ADC1->DR;  // read ADC value (0-255)
+    
+    // Blue - lowest
+    if (ADC_value > 50)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_RESET);   
+    
+    // Green - low middle
+    if (ADC_value > 100)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_SET); 
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_9, GPIO_PIN_RESET); 
+    
+    // Orange - high middle
+    if (ADC_value > 150)
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_8, GPIO_PIN_RESET);
+    
+    // Red - highest
+    if (ADC_value > 200)
+       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
+    else
+      My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+  }
 }
 /*********************************************************************
  *  WatchDog Handler:
