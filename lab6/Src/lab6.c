@@ -14,6 +14,11 @@ void ADC_init(void); // ADC set up and start up
 
 void ADC_loop(void); // handle all the ADC part of the lab
 
+/* DAC */
+void DAC_init(void);
+void DAC_GPIO_init(void);
+void DAC_loop(void);
+
 /* Global Watch dog count */
 volatile uint32_t watchdog_count = 0; 
 void ADC1_IRQHandler(void); // handler
@@ -32,8 +37,10 @@ int main(void)
   My_RCC_CLK_Enable(); // my own clock set up
 
   /* Run ADC loop */
-  ADC_loop();
+  //ADC_loop();
 
+  /* Run DAC */
+  DAC_loop();
 
   return -1;
 }
@@ -134,7 +141,6 @@ void ADC_loop(void)
   while(1)
   {
     ADC_value = ADC1->DR;  // read ADC value (0-255)
-    
     // Blue - lowest
     if (ADC_value > 50)
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_7, GPIO_PIN_SET);
@@ -158,6 +164,87 @@ void ADC_loop(void)
        My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_SET);
     else
       My_HAL_GPIO_WritePin(GPIOC, GPIO_PIN_6, GPIO_PIN_RESET);
+  }
+}
+/*********************************************************************
+ *  DAC Configuration:
+ *********************************************************************/
+void DAC_init(void)
+{
+  // enable DAC clock
+  RCC->APB1ENR |= RCC_APB1ENR_DACEN;
+    
+  // configure DAC channel 1
+  DAC->CR &= ~DAC_CR_TEN1;   // software trigger mode (TEN1 = 0)
+  DAC->CR |= DAC_CR_EN1;     // enable DAC channel 1
+
+}
+/*********************************************************************
+ *  PA4 Configuration:
+ *********************************************************************/
+void DAC_GPIO_init(void)
+{
+  // enable GPIOA clock
+  RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+
+    // Configure PA4
+      GPIO_InitTypeDef dacInit = {
+        .Pin   = GPIO_PIN_4,          // PA4 = DAC_OUT1
+        .Mode  = GPIO_MODE_ANALOG,    // analog mode
+        .Speed = GPIO_SPEED_FREQ_LOW, // low speed
+        .Pull  = GPIO_NOPULL          // no pull up/down
+    };
+
+    My_HAL_GPIO_Init(GPIOA, &dacInit);
+
+}
+
+/*********************************************************************
+ *  Main DAC loop:
+ *********************************************************************/
+void DAC_loop(void)
+{
+  DAC_init();
+  DAC_GPIO_init();
+  // wave table
+
+  // 32 sample:
+ // volatile uint8_t sine_table[32] = {127,151,175,197,216,232,244,251,254,251,244,
+ // 232,216,197,175,151,127,102,78,56,37,21,9,2,0,2,9,21,37,56,78,102};
+
+  // Sine Wave: 8-bit, 64 samples/cycle
+  volatile uint8_t sine_table[64] = {
+    127, 139, 152, 164, 176, 187, 198, 208, 
+    217, 225, 233, 239, 245, 249, 252, 254, 
+    255, 254, 252, 249, 245, 239, 233, 225, 
+    217, 208, 198, 187, 176, 164, 152, 139, 
+    127, 114, 101,  89,  77,  66,  55,  45, 
+     36,  28,  20,  14,   8,   4,   1,   0, 
+      0,   1,   4,   8,  14,  20,  28,  36, 
+     45,  55,  66,  77,  89, 101, 114, 127
+    };
+  
+  // Square Wave: 8-bit, 64 samples/cycle
+  volatile uint8_t square_table[64] = {
+    254, 254, 254, 254, 254, 254, 254, 254,
+    254, 254, 254, 254, 254, 254, 254, 254,
+    254, 254, 254, 254, 254, 254, 254, 254,
+    254, 254, 254, 254, 254, 254, 254, 254,
+      0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0
+    };
+
+  uint8_t index = 0;  // sine table index
+
+  while(1)
+  {
+    DAC->DHR8R1 = sine_table[index];  // for sine wave
+   // DAC->DHR8R1 = square_table[index];  // for suqr wave
+    index++;                           
+    if(index >= 64)                    // change this for sample size!
+      index = 0;                 
   }
 }
 /*********************************************************************
