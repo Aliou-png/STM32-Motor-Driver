@@ -362,17 +362,6 @@ void My_RCC_CLK_Enable(void)
   RCC->APB1ENR |= (1 << 22);  // enable I2C2 clock
 }
 
-
-
-
-
-
-
-
-
-
-
-
 /**
   * @brief System Clock Configuration
   * @retval None

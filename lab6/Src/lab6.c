@@ -37,11 +37,11 @@ int main(void)
   My_RCC_CLK_Enable(); // my own clock set up
 
   /* Run ADC loop */
-  ADC_loop();
+  //ADC_loop();
 
   /* Run DAC */
-  //DAC_loop();
-
+  // DAC_loop();
+  
   return -1;
 }
 
