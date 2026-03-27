@@ -94,8 +94,11 @@ void encoder_init(void) {
     RCC->APB1ENR |= RCC_APB1ENR_TIM6EN;
     
     // Select PSC and ARR values that give an appropriate interrupt rate
-    TIM6->PSC = 11;
-    TIM6->ARR = 30000;
+    TIM6->PSC = 11; // clock div value
+    TIM6->ARR = 30000; // max value
+    // period = (PSC + 1) / clock_speed (48MHz) * (ARR + 1) ~ 7.5ms
+    // To match your encoder-based 93.75 ms requirement, ARR needs to be 62,499 with 8 MHz.
+
     
     TIM6->DIER |= TIM_DIER_UIE;             // Enable update event interrupt
     TIM6->CR1 |= TIM_CR1_CEN;               // Enable Timer
@@ -182,29 +185,37 @@ void PI_update(void) {
      *
      */
     
-    /// TODO: calculate error signal and write to "error" variable
+    // Error = target speed (in counts) - actual (incounts);
+    // Note: want to convert the target_motor speed to counts, because motor speed is already in counts
     
+    // NOTE - use integer math
+    // 3200 * 0.0075 / 60 = 0.4 counts per RPM
+    // multiply by 2, divide by 5 to avoid decimals
+    error = ((target_rpm * 3200 * 75) / 600000) - motor_speed;
+    // rpm = (motor_speed * 60) / (3200 * 45ms)
+    // counts = (rpm * 3200 * period) / 60
+
     /* Hint: Remember that your calculated motor speed may not be directly in RPM!
      *       You will need to convert the target or encoder speeds to the same units.
      *       I recommend converting to whatever units result in larger values, gives
      *       more resolution.
      */
-    
-    
     /// TODO: Calculate integral portion of PI controller, write to "error_integral" variable
-    
+    error_integral = error_integral + (Ki * error);
     /// TODO: Clamp the value of the integral to a limited positive range
-    
+    if(error_integral > 3200) error_integral = 3200;
+    if(error_integral < 0)    error_integral = 0;
     /* Hint: The value clamp is needed to prevent excessive "windup" in the integral.
      *       You'll read more about this for the post-lab. The exact value is arbitrary
      *       but affects the PI tuning.
      *       Recommend that you clamp between 0 and 3200 (what is used in the lab solution)
-     */
-    
+    */
+
     /// TODO: Calculate proportional portion, add integral and write to "output" variable
-    
-    int16_t output = 0; // Change this!
-    
+    //Proportion =  = Kp * error
+    //output = Intergral + Proportion
+    // int16_t output = (Kp * erro) + error_integral;
+    int32_t output = (Kp * erro) + error_integral; // should be int 32 incase it gets large
     /* Because the calculated values for the PI controller are significantly larger than 
      * the allowable range for duty cycle, you'll need to divide the result down into 
      * an appropriate range. (Maximum integral clamp / X = 100% duty cycle)
@@ -219,12 +230,14 @@ void PI_update(void) {
      * Technically most of this is arbitrary, in a real system you would want to use a fixed-point
      * math library. The main difference that these values make is the difference in the gain values
      * required for tuning.
-     */
+    */
 
      /// TODO: Divide the output into the proper range for output adjustment
-     
+     output = (output>>5);
      /// TODO: Clamp the output value between 0 and 100 
-    
+    if(output > 100) output = 100;
+    if(output < 0)    output = 0;
+
     pwm_setDutyCycle(output);
     duty_cycle = output;            // For debug viewing
 

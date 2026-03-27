@@ -29,7 +29,7 @@ int main(void)
   /* start clock */
   My_RCC_CLK_Enable();
 
-    // Set PC0 and PB14 HIGH immediately after clocks
+  // Set PC0 and PB14 HIGH immediately after clocks
     // before ANY other initialization
     // Set up PC0 (I2C mode select)
     GPIO_InitTypeDef pc0Init = {
@@ -129,8 +129,8 @@ int main(void)
 int16_t x_axis = 0;
 int16_t y_axis = 0;
 
-while(1)
-{
+  while(1)
+ { 
   // Wait for bus to be free (hardware requiers a few clock cycles)
   while (I2C2->ISR & I2C_ISR_BUSY);
 
