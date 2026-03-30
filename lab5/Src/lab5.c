@@ -29,6 +29,25 @@ int main(void)
   /* start clock */
   My_RCC_CLK_Enable();
 
+// Set up PA0 (ENABLE), PA1 (INPUT1), PA2 (INPUT2)
+    GPIO_InitTypeDef motorInit = {
+        .Pin   = GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_2,
+        .Mode  = GPIO_MODE_OUTPUT_PP,
+        .Speed = GPIO_SPEED_FREQ_LOW,
+        .Pull  = GPIO_NOPULL
+    };
+    My_HAL_GPIO_Init(GPIOA, &motorInit);
+
+    // ENABLE high, INPUT1 high, INPUT2 low = spin one direction
+    My_HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0, GPIO_PIN_SET);  // ENABLE
+    My_HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_SET);  // INPUT1
+    My_HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_RESET);// INPUT2
+
+    while(1)
+    {
+        // hold forever
+    }
+
   // Set PC0 and PB14 HIGH immediately after clocks
     // before ANY other initialization
     // Set up PC0 (I2C mode select)

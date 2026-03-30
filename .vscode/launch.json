@@ -10,7 +10,8 @@
     "configurations": [
         {
             "cwd": "${workspaceRoot}",
-            "executable": "${workspaceRoot}/.pio/build/lab1/firmware.elf",
+            // "executable": "${workspaceRoot}/.pio/build/lab1/firmware.elf",
+            "executable": "${workspaceRoot}/build/lab7/lab7.elf",
             "name": "Debug with OpenOCD",
             "request": "launch",
             "type": "cortex-debug",
@@ -54,10 +55,10 @@
                     }
                 ]
             },
-            "preLaunchTask": {
-                "type": "PlatformIO",
-                "task": "Pre-Debug (lab1)"
-            },
+           // "preLaunchTask": {
+           //     "type": "PlatformIO",
+           //     "task": "Pre-Debug (lab1)"
+           // },
             "graphConfig": [
                 {
                     "label": "Graph 1",

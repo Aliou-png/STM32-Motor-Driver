@@ -24,6 +24,9 @@ void motor_init(void) {
 // Sets up the PWM and direction signals to drive the H-Bridge
 void pwm_init(void) {
     
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+    // Enable: PA4
+
     // Set up pin PA4 for H-bridge PWM output (TIMER 14 CH1)
     GPIOA->MODER |= (1 << 9);
     GPIOA->MODER &= ~(1 << 8);
@@ -31,6 +34,8 @@ void pwm_init(void) {
     // Set PA4 to AF4,
     GPIOA->AFR[0] &= 0xFFF0FFFF; // clear PA4 bits,
     GPIOA->AFR[0] |= (1 << 18);
+
+    // H-Bridge: In1 & In2
 
     // Set up a PA5, PA6 as GPIO output pins for motor direction control
     GPIOA->MODER &= 0xFFFFC3FF; // clear PA5, PA6 bits,
@@ -66,13 +71,35 @@ void pwm_setDutyCycle(uint8_t duty) {
 
 // Sets up encoder interface to read motor speed
 void encoder_init(void) {
-    
+    /*
     // Set up encoder input pins (TIMER 3 CH1 and CH2)
     RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
 
     GPIOB->MODER &= ~(GPIO_MODER_MODER4_0 | GPIO_MODER_MODER5_0);
     GPIOB->MODER |= (GPIO_MODER_MODER4_1 | GPIO_MODER_MODER5_1);
-    GPIOB->AFR[0] |= ( (1 << 16) | (1 << 20) );
+    GPIOB->AFR[0] |= ( (1 << 16) | (1 << 20) ); // PB4 and PB5
+
+    // Clear PB4, PB5 AF bits
+    GPIOB->AFR[0] &= ~((0xF << 16) | (0xF << 20));
+
+    // Set AF1 (TIM3)
+    GPIOB->AFR[0] |=  ((0x1 << 16) | (0x1 << 20));
+
+// Enable GPIOB clock
+RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
+
+// Set PB4 and PB5 to Alternate Function mode
+GPIOB->MODER &= ~((3 << (4*2)) | (3 << (5*2))); // clear
+GPIOB->MODER |= (2 << (4*2)) | (2 << (5*2));    // AF mode
+
+// Set alternate function to AF1 (TIM3_CH1/CH2)
+GPIOB->AFR[0] &= ~((0xF << (4*4)) | (0xF << (5*4))); // clear
+GPIOB->AFR[0] |= (1 << (4*4)) | (1 << (5*4));        // AF1
+
+    GPIOB->PUPDR |= (GPIO_PUPDR_PUPDR4_0 | GPIO_PUPDR_PUPDR5_0);
+    // IMPORTAN verify in the datasheet that PB4 and PB5 are indeed FT or FTf before
+    // FT --> yes
+    // FTf --> n/a
 
     // Set up encoder interface (TIM3 encoder input mode)
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
@@ -81,7 +108,9 @@ void encoder_init(void) {
     TIM3->SMCR = 0;
     TIM3->CR1 = 0;
 
-    TIM3->CCMR1 |= (TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_0);   // TI1FP1 and TI2FP2 signals connected to CH1 and CH2
+   // TIM3->CCMR1 |= (TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_0);   // TI1FP1 and TI2FP2 signals connected to CH1 and CH2
+    TIM3->CCMR1 |= (1 << 0) | (1 << 8);  // CC1S = 01, CC2S = 01
+    TIM3->CCER = 0;  // normal polarity, rising edge
     TIM3->SMCR |= (TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0);        // Capture encoder on both rising and falling edges
     TIM3->ARR = 0xFFFF;                                     // Set ARR to top of timer (longest possible period)
     TIM3->CNT = 0x7FFF;                                     // Bias at midpoint to allow for negative rotation
@@ -89,6 +118,7 @@ void encoder_init(void) {
     //  just another option, the mid-bias is a bit simpler to understand though.)
     TIM3->CR1 |= TIM_CR1_CEN;                               // Enable timer
 
+    */
     // Configure a second timer (TIM6) to fire an ISR on update event
     // Used to periodically check and update speed variable
     RCC->APB1ENR |= RCC_APB1ENR_TIM6EN;
@@ -97,14 +127,19 @@ void encoder_init(void) {
     TIM6->PSC = 11; // clock div value
     TIM6->ARR = 30000; // max value
     // period = (PSC + 1) / clock_speed (48MHz) * (ARR + 1) ~ 7.5ms
+    // period = ~7.5ms → ~133Hz
     // To match your encoder-based 93.75 ms requirement, ARR needs to be 62,499 with 8 MHz.
+    TIM6->CNT = 0;        // start from 0
 
     
     TIM6->DIER |= TIM_DIER_UIE;             // Enable update event interrupt
-    TIM6->CR1 |= TIM_CR1_CEN;               // Enable Timer
+    // TIM6->CR1 |= TIM_CR1_CEN;               // Enable Timer
 
     NVIC_EnableIRQ(TIM6_DAC_IRQn);          // Enable interrupt in NVIC
     NVIC_SetPriority(TIM6_DAC_IRQn,2);
+    
+    // Start TIM6
+    TIM6->CR1 |= TIM_CR1_CEN;
 }
 union byte_split {
     uint32_t uword;
@@ -136,12 +171,13 @@ void TIM6_DAC_IRQHandler(void) {
      * Note the motor speed is signed! Motor can be run in reverse.
      * Speed is measured by how far the counter moved from center point
      */
+
     motor_speed = (TIM3->CNT - 0x7FFF);
     TIM3->CNT = 0x7FFF; // Reset back to center point
     
     // Call the PI update function
     PI_update();
-    log_data();
+    // log_data();
     TIM6->SR &= ~TIM_SR_UIF;        // Acknowledge the interrupt
 }
 
@@ -215,7 +251,7 @@ void PI_update(void) {
     //Proportion =  = Kp * error
     //output = Intergral + Proportion
     // int16_t output = (Kp * erro) + error_integral;
-    int32_t output = (Kp * erro) + error_integral; // should be int 32 incase it gets large
+    int32_t output = (Kp * error) + error_integral; // should be int 32 incase it gets large
     /* Because the calculated values for the PI controller are significantly larger than 
      * the allowable range for duty cycle, you'll need to divide the result down into 
      * an appropriate range. (Maximum integral clamp / X = 100% duty cycle)
@@ -239,6 +275,7 @@ void PI_update(void) {
     if(output < 0)    output = 0;
 
     pwm_setDutyCycle(output);
+    // pwm_setDutyCycle(80);  // force 50% duty cycle
     duty_cycle = output;            // For debug viewing
 
     // Read the ADC value for current monitoring, actual conversion into meaningful units 

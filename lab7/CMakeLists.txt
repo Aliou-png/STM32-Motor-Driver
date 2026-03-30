@@ -3,7 +3,14 @@ add_executable(lab7
     Src/lab7.c
     Src/stm32f0xx_hal_msp.c
     Src/stm32f0xx_it.c
+    
+    # added these:
+    Src/motor.c 
+    Src/SEGGER_RTT.c
+    Src/SEGGER_RTT_printf.c
+
 )
+
 
 # Add the map file to the list of files to be removed with 'clean' target
 set_target_properties(lab7 PROPERTIES ADDITIONAL_CLEAN_FILES lab7.map)
