@@ -11,7 +11,7 @@ volatile int16_t target_rpm = 0;    	// Desired speed target
 volatile int16_t motor_speed = 0;   	// Measured motor speed
 volatile int8_t adc_value = 0;      	// ADC measured motor current
 volatile int16_t error = 0;         	// Speed error signal
-volatile uint8_t Kp = 1;            	// Proportional gain
+volatile uint8_t Kp = 2;            	// Proportional gain
 volatile uint8_t Ki = 1;            	// Integral gain
 
 // Sets up the entire motor drive system
@@ -71,54 +71,42 @@ void pwm_setDutyCycle(uint8_t duty) {
 
 // Sets up encoder interface to read motor speed
 void encoder_init(void) {
-    /*
+
     // Set up encoder input pins (TIMER 3 CH1 and CH2)
-    RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
-
-    GPIOB->MODER &= ~(GPIO_MODER_MODER4_0 | GPIO_MODER_MODER5_0);
-    GPIOB->MODER |= (GPIO_MODER_MODER4_1 | GPIO_MODER_MODER5_1);
-    GPIOB->AFR[0] |= ( (1 << 16) | (1 << 20) ); // PB4 and PB5
-
-    // Clear PB4, PB5 AF bits
-    GPIOB->AFR[0] &= ~((0xF << 16) | (0xF << 20));
-
-    // Set AF1 (TIM3)
-    GPIOB->AFR[0] |=  ((0x1 << 16) | (0x1 << 20));
-
-// Enable GPIOB clock
-RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
-
-// Set PB4 and PB5 to Alternate Function mode
-GPIOB->MODER &= ~((3 << (4*2)) | (3 << (5*2))); // clear
-GPIOB->MODER |= (2 << (4*2)) | (2 << (5*2));    // AF mode
-
-// Set alternate function to AF1 (TIM3_CH1/CH2)
-GPIOB->AFR[0] &= ~((0xF << (4*4)) | (0xF << (5*4))); // clear
-GPIOB->AFR[0] |= (1 << (4*4)) | (1 << (5*4));        // AF1
-
-    GPIOB->PUPDR |= (GPIO_PUPDR_PUPDR4_0 | GPIO_PUPDR_PUPDR5_0);
     // IMPORTAN verify in the datasheet that PB4 and PB5 are indeed FT or FTf before
     // FT --> yes
     // FTf --> n/a
 
-    // Set up encoder interface (TIM3 encoder input mode)
+    RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
+
+    GPIOC->MODER &= ~((0x3 << (6*2)) | (0x3 << (7*2))); // clear mode
+    GPIOC->MODER |= ((0x2 << (6*2)) | (0x2 << (7*2)));  // AF mode
+
+    GPIOC->AFR[0] &= ~((0xF << (6*4)) | (0xF << (7*4))); // clear old AF
+    GPIOC->AFR[0] |= ((0x0 << (6*4)) | (0x0 << (7*4)));  // AF0
+    // 3. Enable TIM3 clock
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+
+    // 4. Reset TIM3
+    TIM3->CR1 = 0;
+    TIM3->SMCR = 0;
     TIM3->CCMR1 = 0;
     TIM3->CCER = 0;
-    TIM3->SMCR = 0;
-    TIM3->CR1 = 0;
 
-   // TIM3->CCMR1 |= (TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_0);   // TI1FP1 and TI2FP2 signals connected to CH1 and CH2
-    TIM3->CCMR1 |= (1 << 0) | (1 << 8);  // CC1S = 01, CC2S = 01
-    TIM3->CCER = 0;  // normal polarity, rising edge
-    TIM3->SMCR |= (TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0);        // Capture encoder on both rising and falling edges
-    TIM3->ARR = 0xFFFF;                                     // Set ARR to top of timer (longest possible period)
-    TIM3->CNT = 0x7FFF;                                     // Bias at midpoint to allow for negative rotation
-    // (Could also cast unsigned register to signed number to get negative numbers if it rotates backwards past zero
-    //  just another option, the mid-bias is a bit simpler to understand though.)
-    TIM3->CR1 |= TIM_CR1_CEN;                               // Enable timer
+    // 5. Configure encoder mode
+    TIM3->CCMR1 |= (1 << 0) | (1 << 8); // CC1S = 01, CC2S = 01 -> map TI1/TI2
+    TIM3->SMCR |= (3 << 0);             // SMS = 011 -> Encoder mode 3 (counts on both TI edges)
 
-    */
+    // 6. Optional: filter / polarity
+    TIM3->CCER &= ~((1 << 1) | (1 << 5)); // active on rising edge only
+
+    // 7. Set counter range and midpoint
+    TIM3->ARR = 0xFFFF;
+    TIM3->CNT = 0x7FFF; // start in middle for negative movement
+
+    // 8. Enable Timer
+    TIM3->CR1 |= TIM_CR1_CEN;
+
     // Configure a second timer (TIM6) to fire an ISR on update event
     // Used to periodically check and update speed variable
     RCC->APB1ENR |= RCC_APB1ENR_TIM6EN;
@@ -130,16 +118,14 @@ GPIOB->AFR[0] |= (1 << (4*4)) | (1 << (5*4));        // AF1
     // period = ~7.5ms → ~133Hz
     // To match your encoder-based 93.75 ms requirement, ARR needs to be 62,499 with 8 MHz.
     TIM6->CNT = 0;        // start from 0
-
     
     TIM6->DIER |= TIM_DIER_UIE;             // Enable update event interrupt
-    // TIM6->CR1 |= TIM_CR1_CEN;               // Enable Timer
 
     NVIC_EnableIRQ(TIM6_DAC_IRQn);          // Enable interrupt in NVIC
     NVIC_SetPriority(TIM6_DAC_IRQn,2);
     
     // Start TIM6
-    TIM6->CR1 |= TIM_CR1_CEN;
+    TIM6->CR1 |= TIM_CR1_CEN;        // Enable Timer
 }
 union byte_split {
     uint32_t uword;

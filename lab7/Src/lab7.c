@@ -10,8 +10,6 @@
 
 #include "main.h"
 
-
-
 /* -------------------------------------------------------------------------------------------------------------
  *  Global Variable Declarations
  *  -------------------------------------------------------------------------------------------------------------
@@ -121,39 +119,6 @@ void Lab7_Systick_Callback(void) {
     }
 }
 
-void TIM3_Encoder_Init(void) {
-
-    RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
-
-    GPIOC->MODER &= ~((0x3 << (6*2)) | (0x3 << (7*2))); // clear mode
-    GPIOC->MODER |= ((0x2 << (6*2)) | (0x2 << (7*2)));  // AF mode
-
-    GPIOC->AFR[0] &= ~((0xF << (6*4)) | (0xF << (7*4))); // clear old AF
-    GPIOC->AFR[0] |= ((0x0 << (6*4)) | (0x0 << (7*4)));  // AF0
-    // 3. Enable TIM3 clock
-    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
-
-    // 4. Reset TIM3
-    TIM3->CR1 = 0;
-    TIM3->SMCR = 0;
-    TIM3->CCMR1 = 0;
-    TIM3->CCER = 0;
-
-    // 5. Configure encoder mode
-    TIM3->CCMR1 |= (1 << 0) | (1 << 8); // CC1S = 01, CC2S = 01 -> map TI1/TI2
-    TIM3->SMCR |= (3 << 0);             // SMS = 011 -> Encoder mode 3 (counts on both TI edges)
-
-    // 6. Optional: filter / polarity
-    TIM3->CCER &= ~((1 << 1) | (1 << 5)); // active on rising edge only
-
-    // 7. Set counter range and midpoint
-    TIM3->ARR = 0xFFFF;
-    TIM3->CNT = 0x7FFF; // start in middle for negative movement
-
-    // 8. Enable counter
-    TIM3->CR1 |= TIM_CR1_CEN;
-}
-
 /* -------------------------------------------------------------------------------------------------------------
  * Main Program Code
  *
@@ -163,18 +128,12 @@ void TIM3_Encoder_Init(void) {
  */
 volatile uint32_t encoder_count = 0;
 
-// rename to main:
+// renamed to main:
 int main(void) {
-// int lab7_main(void) {
+
     HAL_Init();              // must call first
     SystemClock_Config();    // must call before peripherals
 
-RCC->AHBENR |= RCC_AHBENR_GPIOBEN; // GPIOB for encoder
-//RCC->APB1ENR |= RCC_APB1ENR_TIM3EN; // TIM3 encoder
-//RCC->APB1ENR |= RCC_APB1ENR_TIM6EN; // TIM6 ISR
-RCC->AHBENR |= RCC_AHBENR_GPIOAEN; // PA4/PA5/PA6
-
-TIM3_Encoder_Init();
     debouncer = 0;                          // Initialize global variables
     HAL_Init();                             // Initialize HAL internals
     LED_init();                             // Initialize LED's
@@ -182,15 +141,11 @@ TIM3_Encoder_Init();
 
     motor_init();                           // Initialize motor code
 
-    
-    // Setup SysTick to 1 ms interrupts
-    SysTick_Config(SystemCoreClock / 1000);
-
     while (1) {
-      GPIOC->ODR ^= GPIO_ODR_9;           // Toggle green LED (heartbeat)
-        // encoder_count = TIM2->CNT; 
-        encoder_count = TIM3->CNT; // should be TIM3
-        HAL_Delay(128);                      // Delay 1/8 second
+      GPIOC->ODR ^= GPIO_ODR_9;          // Toggle green LED (heartbeat)
+        // encoder_count = TIM2->CNT;   // this is easier to debug
+        encoder_count = TIM3->CNT;      // should be TIM3
+        HAL_Delay(128);                 // Delay 1/8 second
     }
 }
 
