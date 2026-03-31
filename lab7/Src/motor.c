@@ -5,20 +5,26 @@
 #include "motor.h"
 #include "SEGGER_RTT.h"
 
+volatile int16_t target_counts = 0;
 volatile int16_t error_integral = 0;    // Integrated error signal
 volatile uint8_t duty_cycle = 0;    	// Output PWM duty cycle
 volatile int16_t target_rpm = 0;    	// Desired speed target
 volatile int16_t motor_speed = 0;   	// Measured motor speed
 volatile int8_t adc_value = 0;      	// ADC measured motor current
 volatile int16_t error = 0;         	// Speed error signal
-volatile uint8_t Kp = 2;            	// Proportional gain
-volatile uint8_t Ki = 1;            	// Integral gain
+volatile uint8_t Kp = 4;            	// Proportional gain --> how aggressive correct
+    // High Kp → you floor it when you're far away → arrive fast but slam the brakes
+volatile uint8_t Ki = 2;            	// Integral gain
+    // - Ki too highOvershoots, oscillates around target
+    // - Ki too lowSlowly creeps to target
 
+// set a flag in ISR
+volatile uint8_t do_log = 0;
 // Sets up the entire motor drive system
 void motor_init(void) {
     pwm_init();
-    encoder_init();
     ADC_init();
+    encoder_init();
 }
 
 // Sets up the PWM and direction signals to drive the H-Bridge
@@ -139,6 +145,7 @@ void log_data(void) {
     uint32_t duty_cycle_copy = duty_cycle;    
     int32_t target_rpm_copy = target_rpm;
     int32_t motor_speed_copy = motor_speed;
+    int32_t target_counts_copy = target_counts;
     // End critical section
     __enable_irq();
 
@@ -149,6 +156,9 @@ void log_data(void) {
     SEGGER_RTT_Write (1, &data.bytes, 4);
     data.word = motor_speed_copy;
     SEGGER_RTT_Write (2, &data.bytes, 4);
+    // convert target_rpm to counts for comparison with motor_speed
+    data.word = target_counts_copy;  // divide by 2.5 using integer math!
+    SEGGER_RTT_Write(3, &data.bytes, 4);
 }
 
 // Encoder interrupt to calculate motor speed, also manages PI controller
@@ -162,8 +172,10 @@ void TIM6_DAC_IRQHandler(void) {
     TIM3->CNT = 0x7FFF; // Reset back to center point
     
     // Call the PI update function
+    do_log = 1;
     PI_update();
-    // log_data();
+    // log_data(); // should not be doing this inside intrupt
+    // set a flag in ISR
     TIM6->SR &= ~TIM_SR_UIF;        // Acknowledge the interrupt
 }
 
@@ -213,7 +225,9 @@ void PI_update(void) {
     // NOTE - use integer math
     // 3200 * 0.0075 / 60 = 0.4 counts per RPM
     // multiply by 2, divide by 5 to avoid decimals
+    target_counts = (target_rpm * 2) / 5;
     error = ((target_rpm * 3200 * 75) / 600000) - motor_speed;
+    // NOTE: mototr speed is in Counts = 2.5 RPM --> 60 speed = 150rpm
     // rpm = (motor_speed * 60) / (3200 * 45ms)
     // counts = (rpm * 3200 * period) / 60
 
@@ -268,5 +282,9 @@ void PI_update(void) {
     // will be performed by STMStudio
     if(ADC1->ISR & ADC_ISR_EOC) {   // If the ADC has new data for us
         adc_value = ADC1->DR;       // Read the motor current for debug viewing
+    }
+    if(do_log) {
+        log_data();
+        do_log = 0;
     }
 }

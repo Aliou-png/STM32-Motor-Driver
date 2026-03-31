@@ -100,15 +100,17 @@ void Lab7_Systick_Callback(void) {
     if(debouncer == 0x7FFFFFFF) {
         // Begin critical section
         __disable_irq();
+        // target rpm / 2.5 = counts
+        // IMPORTAN: dont not go over 200 rpm
         switch(target_rpm) {
             case 150:
-                target_rpm = 200;
+                target_rpm = 200; // --> 80 counts (motor speed)
                 break;
-            case 90:
-                target_rpm = 150;
+            case 100:
+                target_rpm = 150; // 60 counts (motor speed)
                 break;
             case 0:
-                target_rpm = 90;
+                target_rpm = 100; // = 40 counts (motor speed)
                 break;
             default:
                 target_rpm = 0;
@@ -131,6 +133,16 @@ volatile uint32_t encoder_count = 0;
 // renamed to main:
 int main(void) {
 
+    SEGGER_RTT_Init();  // add this first!
+
+    // Initialize up buffers for graphing
+    static char buf1[256];
+    static char buf2[256];
+    static char buf3[256];
+    SEGGER_RTT_ConfigUpBuffer(3, "target_counts", buf3, 256, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
+    SEGGER_RTT_ConfigUpBuffer(1, "target_rpm",  buf1, 256, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
+    SEGGER_RTT_ConfigUpBuffer(2, "motor_speed", buf2, 256, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
+    
     HAL_Init();              // must call first
     SystemClock_Config();    // must call before peripherals
 
@@ -142,7 +154,7 @@ int main(void) {
     motor_init();                           // Initialize motor code
 
     while (1) {
-      GPIOC->ODR ^= GPIO_ODR_9;          // Toggle green LED (heartbeat)
+        GPIOC->ODR ^= GPIO_ODR_9;          // Toggle green LED (heartbeat)
         // encoder_count = TIM2->CNT;   // this is easier to debug
         encoder_count = TIM3->CNT;      // should be TIM3
         HAL_Delay(128);                 // Delay 1/8 second

@@ -52,7 +52,16 @@
                         "encoding":"signed",
                         "graphId": "3",
                         "scale": 1
-                    }
+                    },
+                    {
+                        // added this so we can see the rpm in counts
+                    "label": "target_counts",
+                    "port": 3,
+                    "type": "graph",
+                    "encoding":"signed",
+                    "graphId": "4",
+                    "scale": 1
+                }
                 ]
             },
            // "preLaunchTask": {
@@ -82,6 +91,12 @@
                             "graphId": "3", 
                             "label": "motor_speed",
                             "color": "#B57EDC"
+                        },
+                        // added to target count view
+                        {
+                            "graphId": "4",
+                            "label": "Target_counts",
+                            "color": "#FF4444"
                         }
                     ]
                 },
