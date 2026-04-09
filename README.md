@@ -1,93 +1,28 @@
-This is a project template for ECE 5780, Embedded Systems.
+STM32F072 DC Motor Driver — PCB Design & Firmware: Aliou Tippett (2026)
 
-# Install VSCode
-Download and install Visual Studio Code.
+Author: Aliou Tippett -- B.S. Computer Engineering (December 2026)
 
-https://code.visualstudio.com/
+A full-stack embedded systems project — from schematic capture and PCB fabrication to validated bare-metal firmware. Designed, built, and tested independently.
 
-Install these VSCode extensions
-https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools-extension-pack
+Overview:
+This project is a custom DC motor driver built around the STM32F072 microcontroller and an L298N H-bridge IC. The goal was to design a complete motor control system from the ground up — handling both the hardware design and the firmware — rather than relying on off-the-shelf modules.
+The system implements a closed-loop PID speed controller using PWM output, I2C thermal monitoring via an onboard temperature sensor, DMA-driven ADC acquisition, and a UART command interface for real-time control and telemetry.
 
-https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-vscode-extension
+Features:
 
-https://marketplace.visualstudio.com/items?itemName=marus25.cortex-debug
+- Closed-loop PID motor speed control with tunable Kp, Ki, Kd gains
+- DMA-driven ADC acquisition for low-overhead analog sensor reads
+- I2C temperature monitoring for thermal-aware motor control
+- UART command interface for real-time motor control and debug logging
+- PWM output via STM32 hardware timers for precise motor drive signals
+- Mixed 3.3V/5V logic interfacing between the MCU and the driver IC
+- Full schematic capture and PCB layout in KiCAD
 
-# Toolchain installation
-Students are recommended to work in the industry standard Unix environment for this course - this is a valuable skill you will need in your career.
-If you wish, you may install Linux as your primary operating system, otherwise you can set up a virtual environment.
-Mac OSX is a Unix variant, and can be used as the primary operating system.
-Windows users can install the Windows Subsystem for Linux (WSL) which provides a Linux environment.
-Tools are available for Windows, but not recommended.
+Hardware:
+- STM32F072 (ARM Cortex-M0)
 
-# Linux installation
-Linux can be installed as your primary operating system, dual boot with Windows or OSX, installed with the Windows Subsystem for Linux (WSL), or run in a virtual machine.
+PCB Design:
 
-If you don't have a preferred distribution of Linux, Ubuntu or Mint are popular options. https://linuxmint.com/
+Designed from scratch in KiCAD — schematic capture through PCB layout. Component selection based on datasheet cross-referencing for voltage, current, and logic-level compatibility. Mixed-voltage logic interfacing between STM32 and L298N. Fabricated and assembled, validated through full hardware bring-up
 
-For Debian based systems (including Ubuntu and Mint), you will need to install the following packages. You will need to run these commands as root using `sudo`.
 
-```sudo apt install stlink-tools gcc-arm-none-eabi binutils-arm-none-eabi cmake make git openocd```
-
-For other distributions, check your package manager for the appropriate installation.
-
-## VirtualBox
-VirtualBox creates a virtual machine, a full isolated computer environment with a separate operating system.
-
-https://www.virtualbox.org
-
-You will be working remotely connected to the virtual machine over ssh.
-
-https://code.visualstudio.com/docs/remote/remote-overview
-
-You will need to attach the USB stlink device to the virtual machine following these instructions:
-
-https://www.virtualbox.org/manual/topics/BasicConcepts.html#usb-support
-
-## WSL
-
-The Windows Subsystem for Linux (WSL) allows installation of a Linux environment inside of Windows.
-
-https://learn.microsoft.com/en-us/windows/wsl/install
-
-Follow these instructions to connect VSCode to the WSL instance
-
-https://learn.microsoft.com/en-us/windows/wsl/tutorials/wsl-vscode
-
-You will need to attach the USB stlink device to the WSL environment following these instructions:
-
-https://learn.microsoft.com/en-us/windows/wsl/connect-usb
-
-# MacOS installation
-You will need to install brew.
-
-https://brew.sh/
-
-From there, install the package dependencies.
-```brew tap caskroom/cask
-brew install cask gcc-arm-embedded
-brew install openocd
-brew install stlink
-```
-# Windows installation
-We recommend that you use the Windows Subsystem for Linux (WSL). Instructions for installation are above.
-
-If you still wish to work directly in Windows, you will need to install this additional software:
-
-Install git
-
-https://git-scm.com/downloads
-
-Install PuTTY
-
-https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html
-
-The GNU build toolchain will be installed by the STM32Cube VSCode extension.
-
-# STM32CubeMX
-The MX tool is provided by ST to setup projects. You can try it out, but you will be using the template provided here.
-
-https://www.st.com/en/development-tools/stm32cubemx.html#get-software
-
-# Drivers
-This repository contains libraries copied from https://github.com/STMicroelectronics/STM32CubeF0 at commit 165396863a295fe41640f721f8b8ba276572e083.
-License information for these libraries is located inside library directories.
