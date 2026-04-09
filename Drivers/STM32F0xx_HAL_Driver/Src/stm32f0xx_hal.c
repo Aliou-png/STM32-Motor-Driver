@@ -293,7 +293,7 @@ __weak uint32_t HAL_GetTick(void)
 {
   return uwTick;
 }
-
+// cmake --build build --target flash_lab7
 /**
   * @brief This function returns a tick priority.
   * @retval tick priority

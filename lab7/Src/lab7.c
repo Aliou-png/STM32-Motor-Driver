@@ -103,14 +103,14 @@ void Lab7_Systick_Callback(void) {
         // target rpm / 2.5 = counts
         // IMPORTAN: dont not go over 200 rpm
         switch(target_rpm) {
-            case 150:
-                target_rpm = 200; // --> 80 counts (motor speed)
+            case 250:
+                target_rpm = 350; // --> 80 counts (motor speed)
                 break;
-            case 100:
-                target_rpm = 150; // 60 counts (motor speed)
+            case 150:
+                target_rpm = 250; // 60 counts (motor speed)
                 break;
             case 0:
-                target_rpm = 100; // = 40 counts (motor speed)
+                target_rpm = 150; // = 40 counts (motor speed)
                 break;
             default:
                 target_rpm = 0;

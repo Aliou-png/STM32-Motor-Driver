@@ -12,9 +12,9 @@ volatile int16_t target_rpm = 0;    	// Desired speed target
 volatile int16_t motor_speed = 0;   	// Measured motor speed
 volatile int8_t adc_value = 0;      	// ADC measured motor current
 volatile int16_t error = 0;         	// Speed error signal
-volatile uint8_t Kp = 4;            	// Proportional gain --> how aggressive correct
+volatile uint8_t Kp = 2;            	// Proportional gain --> how aggressive correct
     // High Kp → you floor it when you're far away → arrive fast but slam the brakes
-volatile uint8_t Ki = 2;            	// Integral gain
+volatile uint8_t Ki = 1;            	// Integral gain
     // - Ki too highOvershoots, oscillates around target
     // - Ki too lowSlowly creeps to target
 
@@ -226,6 +226,7 @@ void PI_update(void) {
     // 3200 * 0.0075 / 60 = 0.4 counts per RPM
     // multiply by 2, divide by 5 to avoid decimals
     target_counts = (target_rpm * 2) / 5;
+
     error = ((target_rpm * 3200 * 75) / 600000) - motor_speed;
     // NOTE: mototr speed is in Counts = 2.5 RPM --> 60 speed = 150rpm
     // rpm = (motor_speed * 60) / (3200 * 45ms)
